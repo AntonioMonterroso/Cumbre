@@ -77,7 +77,7 @@ function puerta(n) {
 }
 
 export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poca }) {
-  const movil = matchMedia("(max-width: 760px)").matches;
+  const movil = matchMedia("(max-width: 760px), (max-aspect-ratio: 4/5)").matches;
   const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !movil, powerPreference: "high-performance" });
   let escala = Math.min(devicePixelRatio, movil ? 1.5 : 1.75);
