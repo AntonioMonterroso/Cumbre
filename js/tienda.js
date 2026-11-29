@@ -1,9 +1,9 @@
-import { miniatura, hayWebGL, visor as crearVisor } from "./modelos.js";
+import { miniatura, hayWebGL, visor as crearVisor, giro, CUADROS_GIRO } from "./modelos.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const { Q, esc } = APX;
-const GEO = window.APX_GEO;
+const { Q, esc } = CMB;
+const GEO = window.CMB_GEO;
 const ico = (n, extra = "") => `<svg class="icono" ${extra}><use href="#i-${n}"/></svg>`;
 const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const conexion = navigator.connection || {};
@@ -12,8 +12,12 @@ const pocaSenal = conexion.saveData || /2g/.test(conexion.effectiveType || "");
 const guardarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const leerLocal = (k, d) => { try { const x = localStorage.getItem(k); return x ? JSON.parse(x) : d; } catch (e) { return d; } };
 
-let carrito = leerLocal("apex.carrito", []);
-let cupon = leerLocal("apex.cupon", "");
+let carrito = leerLocal("cumbre.carrito", []);
+let favs = leerLocal("cumbre.favs", []);
+let vistos = leerLocal("cumbre.vistos", []);
+let calcAbierta = false;
+const estrellas = (n, tam = 14) => `<span class="estrellas" role="img" aria-label="${n.toFixed(1)} de 5 estrellas">${[1, 2, 3, 4, 5].map(i => `<svg class="${i <= Math.round(n) ? "on" : ""}" style="width:${tam}px;height:${tam}px" aria-hidden="true"><use href="#i-estrella"/></svg>`).join("")}</span>`;
+let cupon = leerLocal("cumbre.cupon", "");
 const filtro = { cat: "", texto: "", tallas: new Set(), colores: new Set(), max: null, orden: "destacados" };
 let lenis = null;
 
@@ -22,7 +26,7 @@ const cola = [];
 let trabajando = true;
 function imagenDe(p, color) {
   if (p.foto) return p.foto;
-  return miniatura(p.modelo, APX.hexDe(p, color || p.colores[0].n), p.forma) || placeholder;
+  return miniatura(p.modelo, CMB.hexDe(p, color || p.colores[0].n), p.forma) || placeholder;
 }
 function encolar(img, p, color) {
   if (p.foto) { img.src = p.foto; img.onload = () => img.classList.add("listo"); return; }
@@ -42,6 +46,62 @@ function procesar() {
     if (cola.length) requestAnimationFrame(paso); else trabajando = false;
   };
   requestAnimationFrame(paso);
+}
+
+const puedeGirar = !reducir && hayWebGL() && !pocaSenal;
+const colaGiro = [];
+let girando = false, listoGiro = false;
+const ioGiro = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(en => {
+  if (!en.isIntersecting) return;
+  ioGiro.unobserve(en.target);
+  colaGiro.push(en.target);
+  seguirGiro();
+}), { rootMargin: "240px" }) : null;
+function seguirGiro() {
+  if (!listoGiro || girando || !colaGiro.length) return;
+  girando = true;
+  const t = colaGiro.shift();
+  requestAnimationFrame(async () => {
+    const p = t.isConnected && CMB.producto(t.dataset.id);
+    if (p && !p.foto && !t.querySelector(".tira")) {
+      const url = await giro(p.modelo, CMB.hexDe(p, p.colores[0].n), p.forma);
+      if (url && t.isConnected) {
+        const im = new Image();
+        im.className = "tira";
+        im.alt = "";
+        im.decoding = "async";
+        im.onload = () => { if (t.isConnected) { $(".tarjeta-foto", t).append(im); requestAnimationFrame(() => t.classList.add("con-giro")); } };
+        im.src = url;
+      }
+    }
+    girando = false;
+    if (window.requestIdleCallback) requestIdleCallback(seguirGiro, { timeout: 500 }); else setTimeout(seguirGiro, 80);
+  });
+}
+const gir = { obj: (CUADROS_GIRO - 1) / 2, act: (CUADROS_GIRO - 1) / 2, f: -1, raf: 0 };
+function moverGiro(v) {
+  gir.obj = (Math.max(-1, Math.min(1, v)) + 1) / 2 * (CUADROS_GIRO - 1);
+  if (!gir.raf) gir.raf = requestAnimationFrame(pasoGiro);
+}
+function pasoGiro() {
+  gir.raf = 0;
+  gir.act += (gir.obj - gir.act) * 0.22;
+  const f = Math.round(gir.act);
+  if (f !== gir.f) { gir.f = f; $("#rejilla").style.setProperty("--f", f); }
+  if (Math.abs(gir.obj - gir.act) > 0.04) gir.raf = requestAnimationFrame(pasoGiro);
+}
+if (puedeGirar) {
+  addEventListener("deviceorientation", e => {
+    if (e.gamma == null) return;
+    const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    const v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
+    moverGiro(v / 22);
+  });
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) $("#tienda").addEventListener("pointermove", e => moverGiro((e.clientX / innerWidth) * 2 - 1), { passive: true });
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+    const pedir = () => { DeviceOrientationEvent.requestPermission().catch(() => {}); };
+    document.addEventListener("touchend", pedir, { once: true });
+  }
 }
 
 function aviso(texto, { img, accion, fn, tipo, ms = 3600 } = {}) {
@@ -119,8 +179,8 @@ $("#abrir-menu").addEventListener("click", () => {
 $("#abrir-busqueda").addEventListener("click", () => { irA("#tienda"); setTimeout(() => $("#buscar").focus({ preventScroll: true }), 700); });
 
 function guardarCarrito() {
-  guardarLocal("apex.carrito", carrito);
-  guardarLocal("apex.cupon", cupon);
+  guardarLocal("cumbre.carrito", carrito);
+  guardarLocal("cumbre.cupon", cupon);
   pintarContador();
   pintarCarrito();
   pintarKit();
@@ -138,8 +198,8 @@ function pintarContador() {
 }
 
 function agregar(id, color, talla, cant = 1, silencio = false) {
-  const p = APX.producto(id);
-  const hay = APX.disponible(p, color, talla) - enCarrito(id, color, talla);
+  const p = CMB.producto(id);
+  const hay = CMB.disponible(p, color, talla) - enCarrito(id, color, talla);
   if (hay < cant) {
     aviso(hay > 0 ? `Solo quedan ${hay + enCarrito(id, color, talla)} de esa talla.` : "Esa combinación se agotó.", { tipo: "mal" });
     return false;
@@ -153,21 +213,21 @@ function agregar(id, color, talla, cant = 1, silencio = false) {
 
 function primeraVariante(p) {
   const tallas = p.tallas.slice().sort((a, b) => (b === "M") - (a === "M"));
-  for (const c of p.colores) for (const t of tallas) if (APX.disponible(p, c.n, t) - enCarrito(p.id, c.n, t) > 0) return { color: c.n, talla: t };
+  for (const c of p.colores) for (const t of tallas) if (CMB.disponible(p, c.n, t) - enCarrito(p.id, c.n, t) > 0) return { color: c.n, talla: t };
   return null;
 }
 
 function pintarCategorias() {
-  const cats = APX.categorias;
+  const cats = CMB.categorias;
   $("#lista-categorias").innerHTML = cats.map(c => {
-    const n = APX.productos.filter(p => p.activo && p.cat === c.id).length;
+    const n = CMB.productos.filter(p => p.activo && p.cat === c.id).length;
     return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" data-modelo="${c.modelo}"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
   }).join("");
   $$("#lista-categorias img").forEach((img, i) => {
     const c = cats[i];
-    const p = APX.productos.find(x => x.modelo === c.modelo) || APX.productos[0];
-    const color = i === 1 ? "Negro" : i === 0 ? "Naranja" : (p.colores.find(x => x.n === "Blanco") || p.colores[0]).n;
-    cola.push([img, { ...p, colores: p.colores.concat([{ n: "Naranja", hex: "#ff5b1a" }, { n: "Negro", hex: "#1a1b1e" }]) }, color]);
+    const p = CMB.productos.find(x => x.modelo === c.modelo) || CMB.productos[0];
+    const color = i === 1 ? "Noche" : i === 0 ? "Rosa" : i === 3 ? "Noche" : (p.colores.find(x => x.n === "Blanco") || p.colores[0]).n;
+    cola.push([img, { ...p, colores: p.colores.concat([{ n: "Rosa", hex: "#f4a3c4" }, { n: "Noche", hex: "#1b2340" }]) }, color]);
   });
   $("#lista-categorias").onclick = e => {
     const b = e.target.closest("[data-cat]");
@@ -182,11 +242,11 @@ function pintarCategorias() {
 
 const TALLAS_ROPA = ["S", "M", "L", "XL", "S-M", "L-XL"];
 function opcionesFiltro() {
-  const base = APX.productos.filter(p => p.activo && (!filtro.cat || p.cat === filtro.cat));
+  const base = CMB.productos.filter(p => p.activo && (!filtro.cat || p.cat === filtro.cat));
   const tallas = TALLAS_ROPA.filter(t => base.some(p => p.tallas.includes(t)));
   const colores = new Map();
   base.forEach(p => p.colores.forEach(c => { if (!["Ligera", "Media", "Fuerte"].includes(c.n) && !colores.has(c.n)) colores.set(c.n, c.hex); }));
-  const tope = Math.ceil(Math.max(...APX.productos.map(p => Math.max(p.precio, ...Object.values(p.precioTalla || {})))) / 10) * 10;
+  const tope = Math.ceil(Math.max(...CMB.productos.map(p => Math.max(p.precio, ...Object.values(p.precioTalla || {})))) / 10) * 10;
   return { tallas, colores, tope };
 }
 
@@ -225,9 +285,9 @@ function alFiltrar(e) {
 $("#abrir-filtros").addEventListener("click", () => abrirCapa($("#cajon-filtros")));
 
 function pintarChips() {
-  const cats = [{ id: "", nombre: "Todo" }, ...APX.categorias];
+  const cats = [{ id: "", nombre: "Todo" }, ...CMB.categorias];
   $("#chips-cat").innerHTML = cats.map(c => {
-    const n = APX.productos.filter(p => p.activo && (!c.id || p.cat === c.id)).length;
+    const n = CMB.productos.filter(p => p.activo && (!c.id || p.cat === c.id)).length;
     return `<button class="chip" data-chip="${c.id}" aria-pressed="${filtro.cat === c.id}">${esc(c.nombre)} <small>${n}</small></button>`;
   }).join("");
 }
@@ -252,11 +312,11 @@ $("#limpiar").addEventListener("click", () => {
 
 function lista() {
   const txt = sinAcentos(filtro.texto.trim());
-  let r = APX.productos.filter(p => {
+  let r = CMB.productos.filter(p => {
     if (!p.activo) return false;
     if (filtro.cat && p.cat !== filtro.cat) return false;
     if (txt) {
-      const cat = (APX.categorias.find(c => c.id === p.cat) || {}).nombre || "";
+      const cat = (CMB.categorias.find(c => c.id === p.cat) || {}).nombre || "";
       if (!sinAcentos([p.nombre, p.marca, cat, p.desc, p.colores.map(c => c.n).join(" ")].join(" ")).includes(txt)) return false;
     }
     if (filtro.tallas.size && !p.tallas.some(t => filtro.tallas.has(t))) return false;
@@ -274,20 +334,23 @@ function lista() {
 }
 
 function tarjeta(p) {
-  const total = APX.totalDisponible(p);
+  const total = CMB.totalDisponible(p);
   const ins = [];
   if (!total) ins.push('<span class="insignia">Agotado</span>');
   else if (total <= 3) ins.push(`<span class="insignia pocas">Quedan ${total}</span>`);
   if (p.antes) ins.push(`<span class="insignia oferta">−${Math.round((1 - p.precio / p.antes) * 100)} %</span>`);
   if (p.nuevo) ins.push('<span class="insignia">Nuevo</span>');
   const desde = p.precioTalla ? "Desde " : "";
+  const pr = CMB.promedio(p.id);
   return `<article class="tarjeta" data-id="${p.id}">
+    <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${ico("corazon")}</button>
     <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}, color ${esc(p.colores[0].n)}" src="${placeholder}"><span class="insignias">${ins.join("")}</span></button>
     ${total ? `<button class="agregar-rapido" data-rapido="${p.id}" aria-label="Agregar ${esc(p.nombre)}">${ico("mas")}</button>` : ""}
     <div class="tarjeta-info">
       <span class="marca-p">${esc(p.marca)}</span>
       <h3><button data-ver="${p.id}">${esc(p.nombre)}</button></h3>
       <span class="precio">${desde}${Q(p.precio)} ${p.antes ? `<s>${Q(p.antes)}</s>` : ""}</span>
+      ${pr ? `<span class="calif">${estrellas(pr.prom, 12)} <small>(${pr.n})</small></span>` : ""}
       <span class="colores-mini">${p.colores.map(c => `<i style="--c:${c.hex}" title="${esc(c.n)}"></i>`).join("")}</span>
     </div>
   </article>`;
@@ -297,18 +360,58 @@ function pintarRejilla() {
   const r = lista();
   const rej = $("#rejilla");
   rej.innerHTML = r.length ? r.map(tarjeta).join("") : `<div class="vacio-lista" style="grid-column:1/-1"><p><b>No encontramos nada con esos filtros.</b></p><button class="btn claro chico" id="limpiar-vacio">Quitar filtros</button></div>`;
-  $$(".tarjeta", rej).forEach(t => { const p = APX.producto(t.dataset.id); encolar($("img", t), p, p.colores[0].n); });
+  $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p, p.colores[0].n); if (puedeGirar && ioGiro) ioGiro.observe(t); });
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
   $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
   $("#limpiar").hidden = !activos;
   const lv = $("#limpiar-vacio");
   if (lv) lv.onclick = () => $("#limpiar").click();
 }
+function alternarFav(id) {
+  const p = CMB.producto(id);
+  const ya = favs.includes(id);
+  favs = ya ? favs.filter(x => x !== id) : [id, ...favs];
+  guardarLocal("cumbre.favs", favs);
+  $$(`[data-fav="${id}"]`).forEach(b => b.setAttribute("aria-pressed", String(!ya)));
+  pintarFavs();
+  if (!ya && p) aviso(`<b>${esc(p.nombre)}</b> en favoritos`, { img: imagenDe(p, p.colores[0].n), accion: "Ver", fn: () => abrirCapa($("#favoritos")) });
+}
+function pintarFavs() {
+  favs = favs.filter(id => CMB.producto(id));
+  const c = $("#contador-favs");
+  c.textContent = favs.length;
+  c.classList.toggle("vacio", !favs.length);
+  const cuerpo = $("#favs-cuerpo");
+  cuerpo.innerHTML = favs.length ? favs.map(id => {
+    const p = CMB.producto(id);
+    const hay = CMB.totalDisponible(p);
+    return `<div class="fila-c"><img src="${imagenDe(p, p.colores[0].n)}" alt=""><div><h3>${esc(p.nombre)}</h3><span class="detalle">${hay ? Q(p.precio) : "Agotado por ahora"}</span><div style="margin-top:8px"><button class="btn oscuro chico" data-fav-ver="${p.id}">Ver y escoger talla</button></div></div><div class="derecha"><button class="quitar" data-fav="${p.id}" aria-label="Quitar ${esc(p.nombre)} de favoritos">${ico("basura")}</button></div></div>`;
+  }).join("") : `<div class="carrito-vacio">${ico("corazon", 'style="width:40px;height:40px"')}<strong>Aún no guardas nada</strong><span>Toca el corazón de un producto para tenerlo a mano.</span></div>`;
+}
+$("#abrir-favs").addEventListener("click", () => { pintarFavs(); abrirCapa($("#favoritos")); });
+$("#favoritos").addEventListener("click", e => {
+  const f = e.target.closest("[data-fav]");
+  const v = e.target.closest("[data-fav-ver]");
+  if (f) alternarFav(f.dataset.fav);
+  if (v) abrirFicha(v.dataset.favVer);
+});
+
+function pintarVistos() {
+  vistos = vistos.filter(id => CMB.producto(id) && CMB.producto(id).activo);
+  const el = $("#vistos");
+  if (vistos.length < 2) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<h3>Viste hace poco</h3><div class="fila-vistos">${vistos.map(id => { const p = CMB.producto(id); return `<button class="sugerido" data-visto="${p.id}"><img alt="" src="${imagenDe(p, p.colores[0].n)}"><span>${esc(p.nombre)}</span><b>${Q(p.precio)}</b></button>`; }).join("")}</div>`;
+}
+$("#vistos").addEventListener("click", e => { const b = e.target.closest("[data-visto]"); if (b) abrirFicha(b.dataset.visto); });
+
 $("#rejilla").addEventListener("click", e => {
+  const fv = e.target.closest("[data-fav]");
+  if (fv) { alternarFav(fv.dataset.fav); return; }
   const v = e.target.closest("[data-ver]");
   const r = e.target.closest("[data-rapido]");
   if (r) {
-    const p = APX.producto(r.dataset.rapido);
+    const p = CMB.producto(r.dataset.rapido);
     if (p.colores.length === 1 && p.tallas.length === 1) { const v1 = primeraVariante(p); if (v1) agregar(p.id, v1.color, v1.talla); }
     else abrirFicha(p.id);
     return;
@@ -321,10 +424,13 @@ function pintarTienda() { pintarChips(); pintarFiltros(); pintarRejilla(); }
 let visorFicha = null;
 const sel = { id: null, color: null, talla: null, cant: 1 };
 function abrirFicha(id) {
-  const p = APX.producto(id);
+  const p = CMB.producto(id);
   if (!p) return;
   const v = primeraVariante(p) || { color: p.colores[0].n, talla: p.tallas[0] };
   Object.assign(sel, { id, color: v.color, talla: v.talla, cant: 1 });
+  calcAbierta = false;
+  vistos = [id, ...vistos.filter(x => x !== id)].slice(0, 8);
+  guardarLocal("cumbre.vistos", vistos);
   pintarFicha();
   const vis = $("#ficha-visor");
   $("img", vis)?.remove();
@@ -337,26 +443,31 @@ function abrirFicha(id) {
     $(".giro", vis).style.display = "";
     if (!visorFicha) visorFicha = crearVisor($("#ficha-lienzo"));
     else visorFicha.seguir();
-    visorFicha.poner(p.modelo, APX.hexDe(p, sel.color), p.forma);
+    visorFicha.poner(p.modelo, CMB.hexDe(p, sel.color), p.forma);
   }
-  abrirCapa($("#ficha"), { alCerrar: () => visorFicha && visorFicha.detener() });
+  abrirCapa($("#ficha"), { alCerrar: () => { if (visorFicha) visorFicha.detener(); pintarVistos(); } });
 }
 
 function pintarFicha() {
-  const p = APX.producto(sel.id);
-  const cat = APX.categorias.find(c => c.id === p.cat);
-  const precio = APX.precioDe(p, sel.talla);
-  const hay = APX.disponible(p, sel.color, sel.talla) - enCarrito(p.id, sel.color, sel.talla);
+  const p = CMB.producto(sel.id);
+  const cat = CMB.categorias.find(c => c.id === p.cat);
+  const precio = CMB.precioDe(p, sel.talla);
+  const hay = CMB.disponible(p, sel.color, sel.talla) - enCarrito(p.id, sel.color, sel.talla);
   const unica = p.tallas.length === 1;
   const guia = ["calcetas"].includes(p.cat) || ["guante", "cinturon"].includes(p.modelo);
-  const juntos = APX.productos.filter(x => x.activo && x.cat !== p.cat && APX.totalDisponible(x)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
+  const juntos = CMB.productos.filter(x => x.activo && x.cat !== p.cat && CMB.totalDisponible(x)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
+  const totalLook = juntos.reduce((a, x) => a + x.precio, 0);
+  const pr = CMB.promedio(p.id);
+  const resenas = CMB.resenasDe(p.id).slice(0, 4);
+  const calc = TIPO_CALC(p);
   $("#ficha-info").innerHTML = `
     <button class="btn-icono ficha-cerrar" data-cerrar aria-label="Cerrar">${ico("x")}</button>
     <div>
-      <span class="antetitulo" style="color:var(--naranja-osc)">${esc(p.marca)} · ${esc(cat ? cat.nombre : "")}</span>
+      <span class="antetitulo" style="color:var(--rosa-osc)">${esc(p.marca)} · ${esc(cat ? cat.nombre : "")}</span>
       <h2 id="ficha-nombre">${esc(p.nombre)}</h2>
     </div>
     <span class="precio">${Q(precio)} ${p.antes ? `<s>${Q(p.antes)}</s>` : ""}</span>
+    ${pr ? `<a class="calif" href="#ficha-resenas" data-ir-resenas>${estrellas(pr.prom)} <small>${pr.prom.toFixed(1)} · ${pr.n === 1 ? "1 reseña" : pr.n + " reseñas"}</small></a>` : ""}
     <p>${esc(p.desc)}</p>
     <div class="grupo-op">
       <span class="titulo-op">Color <b>${esc(sel.color)}</b></span>
@@ -364,39 +475,85 @@ function pintarFicha() {
     </div>
     ${unica ? "" : `<div class="grupo-op">
       <span class="titulo-op">${p.precioTalla ? "Peso" : "Talla"} ${guia ? `<button class="enlace" data-guia style="padding:0">${ico("regla", 'style="width:14px;height:14px;vertical-align:-2px"')} Guía de tallas</button>` : ""}</span>
-      <div class="tallas-op">${p.tallas.map(t => { const d = APX.disponible(p, sel.color, t); return `<button class="talla" data-talla="${esc(t)}" aria-pressed="${t === sel.talla}" ${d ? "" : "disabled"} aria-label="${esc(t)}${d ? "" : ", agotada"}">${esc(t)}</button>`; }).join("")}</div>
+      <div class="tallas-op">${p.tallas.map(t => { const d = CMB.disponible(p, sel.color, t); return `<button class="talla" data-talla="${esc(t)}" aria-pressed="${t === sel.talla}" ${d ? "" : "disabled"} aria-label="${esc(t)}${d ? "" : ", agotada"}">${esc(t)}</button>`; }).join("")}</div>
     </div>`}
-    <span class="existencia ${hay <= 0 ? "pocas" : hay <= 3 ? "pocas" : "hay"}">${hay <= 0 ? (APX.disponible(p, sel.color, sel.talla) ? "Ya tienes todas las disponibles en tu carrito" : "Agotado en esta combinación") : hay <= 3 ? `Quedan ${hay}. Apártala hoy.` : "Disponible para envío inmediato"}</span>
+    ${calc && !unica ? `<details class="calc-talla" ${calcAbierta ? "open" : ""}><summary>¿Cuál es mi talla?</summary><div class="campo"><label for="calc-v">${calc.etiqueta}</label><div class="cupon"><input class="entrada-texto" id="calc-v" inputmode="decimal" placeholder="${calc.ejemplo}" style="min-height:42px"><button class="btn claro chico" type="button" data-calc>Calcular</button></div><span class="cupon-msg" id="calc-r"></span></div></details>` : ""}
+    <span class="existencia ${hay <= 0 ? "pocas" : hay <= 3 ? "pocas" : "hay"}">${hay <= 0 ? (CMB.disponible(p, sel.color, sel.talla) ? "Ya tienes todas las disponibles en tu carrito" : "Agotado en esta combinación") : hay <= 3 ? `Quedan ${hay}. Apártala hoy.` : "Disponible para envío inmediato"}</span>
     <div class="comprar">
       <div class="cantidad" aria-label="Cantidad"><button data-cant="-1" aria-label="Menos">−</button><span class="num">${sel.cant}</span><button data-cant="1" aria-label="Más">+</button></div>
       <button class="btn oscuro" id="ficha-agregar" ${hay <= 0 ? "disabled" : ""} data-enfoque>${ico("bolsa")} Agregar · ${Q(precio * sel.cant)}</button>
+      <button class="btn-icono fav-ficha" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">${ico("corazon")}</button>
     </div>
     <div class="datos-ficha">
-      <div>${ico("camion")} Envío a toda Guatemala. Gratis desde ${Q(APX.ajustes.envioGratis)}.</div>
+      <div>${ico("camion")} Envío a toda Guatemala. Gratis desde ${Q(CMB.ajustes.envioGratis)}.</div>
       <div>${ico("cambio")} 15 días para cambiar de talla.</div>
-      <div>${ico("escudo")} Te apartamos la talla ${APX.ajustes.apartadoHoras} horas mientras pagas.</div>
+      <div>${ico("escudo")} Te apartamos la talla ${CMB.ajustes.apartadoHoras} horas mientras pagas.</div>
     </div>
-    ${juntos.length ? `<div class="sugeridos"><h3 style="margin-top:0">Se lleva con</h3><div class="sugeridos-lista">${juntos.map(x => `<button class="sugerido" data-otro="${x.id}"><img alt="" data-src-p="${x.id}"><span>${esc(x.nombre)}</span><b>${Q(x.precio)}</b></button>`).join("")}</div></div>` : ""}`;
-  $$("[data-src-p]", $("#ficha-info")).forEach(img => { const x = APX.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
+    ${juntos.length ? `<div class="sugeridos"><h3 style="margin-top:0">Completa el look</h3><div class="sugeridos-lista">${juntos.map(x => `<button class="sugerido" data-otro="${x.id}"><img alt="" data-src-p="${x.id}"><span>${esc(x.nombre)}</span><b>${Q(x.precio)}</b></button>`).join("")}</div><button class="btn claro chico ancho-total" style="margin-top:var(--s3)" data-look="${juntos.map(x => x.id).join(",")}">${ico("mas")} Agregar los ${juntos.length} · ${Q(totalLook)}</button></div>` : ""}
+    ${resenas.length ? `<div class="resenas" id="ficha-resenas"><h3>Lo que dicen</h3>${resenas.map(r => `<article class="resena">${estrellas(r.estrellas, 13)}<p>${esc(r.texto)}</p><small>${esc(r.nombre)} · ${new Date(r.t).toLocaleDateString("es-GT", { day: "numeric", month: "short", year: "numeric" })} · Compra verificada</small></article>`).join("")}</div>` : ""}`;
+  $$("[data-src-p]", $("#ficha-info")).forEach(img => { const x = CMB.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
 }
 
+function TIPO_CALC(p) {
+  if (p.cat === "calcetas") return { tipo: "pie", etiqueta: "Tu talla de zapato (US o EU)", ejemplo: "Ej.: 9 o 42" };
+  if (p.modelo === "guante") return { tipo: "mano", etiqueta: "Contorno de tu mano en cm, sin el pulgar", ejemplo: "Ej.: 20" };
+  if (p.modelo === "cinturon") return { tipo: "cintura", etiqueta: "Tu cintura en cm", ejemplo: "Ej.: 82" };
+  return null;
+}
+function sugerirTalla(p, v) {
+  const c = TIPO_CALC(p);
+  if (!c || !(v > 0)) return null;
+  if (c.tipo === "pie") { const eu = v <= 16 ? v + 33 : v; return eu <= 38 ? "S" : eu <= 42 ? "M" : "L"; }
+  if (c.tipo === "mano") return v < 19 ? "S" : v < 21 ? "M" : v < 23 ? "L" : "XL";
+  return v <= 85 ? "S-M" : "L-XL";
+}
+
+$("#ficha-info").addEventListener("toggle", e => { if (e.target.matches(".calc-talla")) calcAbierta = e.target.open; }, true);
+$("#ficha-info").addEventListener("keydown", e => { if (e.target.id === "calc-v" && e.key === "Enter") { e.preventDefault(); $("[data-calc]").click(); } });
 $("#ficha-info").addEventListener("click", e => {
-  const p = APX.producto(sel.id);
+  const p = CMB.producto(sel.id);
+  const fv = e.target.closest("[data-fav]");
+  if (fv) { alternarFav(fv.dataset.fav); return; }
+  if (e.target.closest("[data-ir-resenas]")) { e.preventDefault(); $("#ficha-resenas")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const lk = e.target.closest("[data-look]");
+  if (lk) {
+    let n = 0;
+    lk.dataset.look.split(",").forEach(id => { const x = CMB.producto(id); const v = x && primeraVariante(x); if (v && agregar(id, v.color, v.talla, 1, true)) n++; });
+    if (n) aviso(`Agregaste ${n} piezas para completar el look.`, { accion: "Ver carrito", fn: () => { cerrarCapa($("#ficha")); abrirCarrito(); } });
+    return;
+  }
+  if (e.target.closest("[data-calc]")) {
+    const v = Number(String($("#calc-v").value).replace(",", "."));
+    const t = sugerirTalla(p, v);
+    const r = $("#calc-r");
+    if (!t) { r.textContent = "Escribe un número."; r.className = "cupon-msg mal"; return; }
+    if (!p.tallas.includes(t)) { r.textContent = `Te queda la ${t}, pero este producto no la tiene.`; r.className = "cupon-msg mal"; return; }
+    const hay = CMB.disponible(p, sel.color, t);
+    sel.talla = t;
+    sel.cant = 1;
+    calcAbierta = true;
+    pintarFicha();
+    const r2 = $("#calc-r");
+    r2.textContent = hay ? `Tu talla es ${t}. Ya la escogimos.` : `Tu talla es ${t}, pero se agotó en ${sel.color}. Prueba otro color.`;
+    r2.className = "cupon-msg " + (hay ? "ok" : "mal");
+    $("#calc-v").value = String(v);
+    return;
+  }
   const c = e.target.closest("[data-color]");
   const t = e.target.closest("[data-talla]");
   const k = e.target.closest("[data-cant]");
   const o = e.target.closest("[data-otro]");
   if (c) {
     sel.color = c.dataset.color;
-    if (!APX.disponible(p, sel.color, sel.talla)) { const t2 = p.tallas.find(x => APX.disponible(p, sel.color, x)); if (t2) sel.talla = t2; }
+    if (!CMB.disponible(p, sel.color, sel.talla)) { const t2 = p.tallas.find(x => CMB.disponible(p, sel.color, x)); if (t2) sel.talla = t2; }
     sel.cant = 1;
-    if (visorFicha && !p.foto) visorFicha.poner(p.modelo, APX.hexDe(p, sel.color), p.forma);
+    if (visorFicha && !p.foto) visorFicha.poner(p.modelo, CMB.hexDe(p, sel.color), p.forma);
     const img = $("#ficha-visor img");
     if (img) img.src = imagenDe(p, sel.color);
     pintarFicha();
   } else if (t) { sel.talla = t.dataset.talla; sel.cant = 1; pintarFicha(); }
   else if (k) {
-    const hay = APX.disponible(p, sel.color, sel.talla) - enCarrito(p.id, sel.color, sel.talla);
+    const hay = CMB.disponible(p, sel.color, sel.talla) - enCarrito(p.id, sel.color, sel.talla);
     sel.cant = Math.max(1, Math.min(Math.max(1, hay), sel.cant + Number(k.dataset.cant)));
     pintarFicha();
   } else if (e.target.closest("#ficha-agregar")) {
@@ -406,7 +563,7 @@ $("#ficha-info").addEventListener("click", e => {
 });
 
 function abrirGuia() {
-  $("#guia-tabla").innerHTML = `<thead><tr><th>Producto</th><th>Talla</th><th>Medida</th></tr></thead><tbody>${APX.guia.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td><td>${esc(c)}</td></tr>`).join("")}</tbody>`;
+  $("#guia-tabla").innerHTML = `<thead><tr><th>Producto</th><th>Talla</th><th>Medida</th></tr></thead><tbody>${CMB.guia.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td><td>${esc(c)}</td></tr>`).join("")}</tbody>`;
   abrirCapa($("#guia"));
 }
 $("#pie-guia").addEventListener("click", abrirGuia);
@@ -416,7 +573,7 @@ $("#abrir-carrito").addEventListener("click", abrirCarrito);
 
 function htmlKitAviso(calc) {
   const k = calc.kit;
-  const min = APX.ajustes.kitMin;
+  const min = CMB.ajustes.kitMin;
   const medidor = `<span class="medidor">${Array.from({ length: min }, (_, i) => `<i class="${i < k.cats.length ? "on" : ""}"></i>`).join("")}</span>`;
   if (k.aplica) return `<div class="aviso-kit listo">${medidor}<span>Kit completo: ${k.pct} % menos en todo.</span></div>`;
   return `<div class="aviso-kit">${medidor}<span>Agrega ${k.faltan === 1 ? "1 categoría más" : k.faltan + " categorías más"} y te descontamos ${k.pct} % de todo.</span></div>`;
@@ -425,7 +582,7 @@ function htmlKitAviso(calc) {
 function pintarCarrito() {
   const cuerpo = $("#carrito-cuerpo");
   const pie = $("#carrito-pie");
-  carrito = carrito.filter(x => APX.producto(x.id));
+  carrito = carrito.filter(x => CMB.producto(x.id));
   if (!carrito.length) {
     cuerpo.innerHTML = `<div class="carrito-vacio">${ico("bolsa", 'style="width:40px;height:40px"')}<strong>Tu carrito está vacío</strong><span>Empieza por lo que más usas.</span><button class="btn oscuro" data-cerrar data-ir="#tienda">Ver la tienda</button></div>`;
     pie.innerHTML = "";
@@ -433,9 +590,9 @@ function pintarCarrito() {
     return;
   }
   pie.style.display = "";
-  const calc = APX.calcular(carrito, null, cupon);
+  const calc = CMB.calcular(carrito, null, cupon);
   cuerpo.innerHTML = htmlKitAviso(calc) + calc.lineas.map((l, i) => {
-    const p = APX.producto(l.id);
+    const p = CMB.producto(l.id);
     return `<div class="fila-c">
       <img src="${imagenDe(p, l.color)}" alt="">
       <div><h3>${esc(l.nombre)}</h3><span class="detalle">${esc(l.color)}${l.talla !== "Única" ? " · " + esc(l.talla) : ""} · ${Q(l.precio)} c/u</span>
@@ -447,20 +604,20 @@ function pintarCarrito() {
     <div class="campo"><label for="cupon-carrito">Cupón</label><div class="cupon"><input class="entrada-texto" id="cupon-carrito" value="${esc(cupon)}" autocomplete="off" style="text-transform:uppercase;min-height:42px"><button class="btn claro chico" id="aplicar-cupon">Aplicar</button></div><span class="cupon-msg ${calc.cupon.ok ? "ok" : cupon ? "mal" : ""}">${esc(calc.cupon.msg)}</span></div>
     <div class="resumen">
       <div><span>Subtotal</span><span>${Q(calc.subtotal)}</span></div>
-      ${calc.kit.monto ? `<div class="verde"><span>Kit APEX (−${calc.kit.pct} %)</span><span>−${Q(calc.kit.monto)}</span></div>` : ""}
+      ${calc.kit.monto ? `<div class="verde"><span>Kit CUMBRE (−${calc.kit.pct} %)</span><span>−${Q(calc.kit.monto)}</span></div>` : ""}
       ${calc.cupon.monto ? `<div class="verde"><span>Cupón ${esc(cupon.toUpperCase())}</span><span>−${Q(calc.cupon.monto)}</span></div>` : ""}
       <div><span>Envío</span><span>${calc.faltaGratis > 0 ? "Se calcula en el pago" : "Gratis"}</span></div>
       <div class="total"><span>Total estimado</span><span>${Q(calc.neto)}</span></div>
     </div>
     ${calc.faltaGratis > 0 ? `<small style="color:var(--suave)">Te faltan ${Q(calc.faltaGratis)} para el envío gratis.</small>` : ""}
     <button class="btn ancho-total" id="continuar">Continuar ${ico("flecha")}</button>`;
-  $$("img[data-src-p]", cuerpo).forEach(img => { const x = APX.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
+  $$("img[data-src-p]", cuerpo).forEach(img => { const x = CMB.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
 }
 function htmlSugeridos() {
-  const cats = new Set(carrito.map(x => APX.producto(x.id).cat));
+  const cats = new Set(carrito.map(x => CMB.producto(x.id).cat));
   const ids = new Set(carrito.map(x => x.id));
-  const s = APX.productos.filter(p => p.activo && !ids.has(p.id) && !cats.has(p.cat) && APX.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0));
-  const lista = (s.length >= 3 ? s : s.concat(APX.productos.filter(p => p.activo && !ids.has(p.id) && !s.includes(p)))).slice(0, 3);
+  const s = CMB.productos.filter(p => p.activo && !ids.has(p.id) && !cats.has(p.cat) && CMB.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0));
+  const lista = (s.length >= 3 ? s : s.concat(CMB.productos.filter(p => p.activo && !ids.has(p.id) && !s.includes(p)))).slice(0, 3);
   if (!lista.length) return "";
   return `<div class="sugeridos"><h3>También le puede servir</h3><div class="sugeridos-lista">${lista.map(p => `<button class="sugerido" data-otro-c="${p.id}"><img alt="" data-src-p="${p.id}"><span>${esc(p.nombre)}</span><b>${Q(p.precio)}</b></button>`).join("")}</div></div>`;
 }
@@ -473,8 +630,8 @@ $("#carrito").addEventListener("click", e => {
     const it = carrito[Number(m.dataset.mas)];
     const d = Number(m.dataset.d);
     if (d > 0) {
-      const p = APX.producto(it.id);
-      if (APX.disponible(p, it.color, it.talla) <= it.cant) { aviso("No hay más de esa talla.", { tipo: "mal" }); return; }
+      const p = CMB.producto(it.id);
+      if (CMB.disponible(p, it.color, it.talla) <= it.cant) { aviso("No hay más de esa talla.", { tipo: "mal" }); return; }
     }
     it.cant += d;
     if (it.cant <= 0) carrito.splice(Number(m.dataset.mas), 1);
@@ -491,17 +648,17 @@ $("#carrito").addEventListener("click", e => {
 $("#carrito").addEventListener("keydown", e => { if (e.target.id === "cupon-carrito" && e.key === "Enter") { e.preventDefault(); $("#aplicar-cupon").click(); } });
 
 function pintarKit() {
-  const cats = new Set(carrito.map(x => (APX.producto(x.id) || {}).cat));
-  $("#pasos-kit").innerHTML = APX.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="check">${ico("check", 'style="width:16px;height:16px"')}</span><span class="num" style="color:var(--naranja);font-weight:800">0${i + 1}</span><b>${esc(c.nombre)}</b><span>${cats.has(c.id) ? "Ya está en tu carrito" : esc(c.frase)}</span></div>`).join("");
-  const calc = APX.calcular(carrito, null, "");
+  const cats = new Set(carrito.map(x => (CMB.producto(x.id) || {}).cat));
+  $("#pasos-kit").innerHTML = CMB.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="check">${ico("check", 'style="width:16px;height:16px"')}</span><span class="num" style="color:var(--rosa);font-weight:800">0${i + 1}</span><b>${esc(c.nombre)}</b><span>${cats.has(c.id) ? "Ya está en tu carrito" : esc(c.frase)}</span></div>`).join("");
+  const calc = CMB.calcular(carrito, null, "");
   const k = calc.kit;
-  $("#kit-pct-t").textContent = APX.ajustes.kitPct + " %";
+  $("#kit-pct-t").textContent = CMB.ajustes.kitPct + " %";
   $("#kit-mensaje").innerHTML = !carrito.length ? "Tu carrito está vacío. Empieza por cualquier categoría."
     : k.aplica ? `Kit completo: te ahorras <em>${Q(k.monto)}</em>.`
-    : `Llevas ${k.cats.length} de ${APX.ajustes.kitMin}. Agrega ${k.faltan === 1 ? "una categoría más" : k.faltan + " categorías más"} y ahorras <em>${k.pct} %</em>.`;
+    : `Llevas ${k.cats.length} de ${CMB.ajustes.kitMin}. Agrega ${k.faltan === 1 ? "una categoría más" : k.faltan + " categorías más"} y ahorras <em>${k.pct} %</em>.`;
 }
 
-const pago = { paso: 1, datos: leerLocal("apex.datos", {}), zona: null, pedido: null };
+const pago = { paso: 1, datos: leerLocal("cumbre.datos", {}), zona: null, pedido: null, metodo: "transferencia" };
 function itemsPago() { return carrito.map(x => ({ ...x })); }
 function abrirPago() {
   if (!carrito.length) return;
@@ -533,9 +690,9 @@ $("#f-depto").addEventListener("change", () => { llenarMunis(); if (pago.zona !=
 $("#f-muni").addEventListener("change", () => { if (pago.zona !== "tienda") { pago.zona = sugerirZona(); pintarZonas(); } });
 
 function pintarZonas() {
-  const calc = APX.calcular(itemsPago(), null, cupon);
-  $("#zonas").innerHTML = APX.ajustes.zonas.map(z => {
-    const gratis = z.id !== "tienda" && APX.ajustes.envioGratis && calc.neto >= APX.ajustes.envioGratis;
+  const calc = CMB.calcular(itemsPago(), null, cupon);
+  $("#zonas").innerHTML = CMB.ajustes.zonas.map(z => {
+    const gratis = z.id !== "tienda" && CMB.ajustes.envioGratis && calc.neto >= CMB.ajustes.envioGratis;
     return `<label class="zona"><input type="radio" name="zona" value="${z.id}" ${pago.zona === z.id ? "checked" : ""}><span><b>${esc(z.nombre)}</b><small>${esc(z.dias)}</small></span><span class="monto">${z.precio === 0 ? "Sin costo" : gratis ? `<s style="color:var(--suave);font-weight:500">${Q(z.precio)}</s> Gratis` : Q(z.precio)}</span></label>`;
   }).join("");
   $("#direccion").style.display = pago.zona === "tienda" ? "none" : "";
@@ -543,16 +700,31 @@ function pintarZonas() {
 }
 $("#zonas").addEventListener("change", e => { pago.zona = e.target.value; pintarZonas(); });
 
+function pintarMetodos() {
+  const ok = CMB.contraPermitida(pago.zona);
+  const c = CMB.ajustes.contra || {};
+  if (!ok && pago.metodo === "contra") pago.metodo = "transferencia";
+  const zonasC = (c.zonas || []).map(id => (CMB.ajustes.zonas.find(z => z.id === id) || {}).nombre).filter(Boolean).join(" y ");
+  $("#metodos").innerHTML = `
+    <label class="zona"><input type="radio" name="metodo" value="transferencia" ${pago.metodo === "transferencia" ? "checked" : ""}><span><b>${ico("banco", 'style="width:16px;height:16px;vertical-align:-3px"')} Transferencia bancaria</b><small>Apartamos tus tallas ${CMB.ajustes.apartadoHoras} horas mientras pagas</small></span><span class="monto">Sin recargo</span></label>
+    ${c.activo ? `<label class="zona ${ok ? "" : "apagada"}"><input type="radio" name="metodo" value="contra" ${pago.metodo === "contra" ? "checked" : ""} ${ok ? "" : "disabled"}><span><b>${ico("billete", 'style="width:16px;height:16px;vertical-align:-3px"')} Contra entrega</b><small>${ok ? "Pagas en efectivo cuando te llega" : "Solo para " + esc(zonasC || "algunas zonas")}</small></span><span class="monto">${Number(c.recargo) ? "+ " + Q(c.recargo) : "Sin recargo"}</span></label>` : ""}`;
+  $("#nota-metodo").innerHTML = pago.metodo === "contra" ? "Te confirmamos por WhatsApp antes de enviarlo. Ten el monto exacto a mano, por favor." : `Al confirmar apartamos tus tallas por <b>${CMB.ajustes.apartadoHoras} horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.`;
+  $("#confirmar").textContent = pago.metodo === "contra" ? "Confirmar pedido" : "Confirmar y apartar";
+  pintarResumenPago();
+}
+$("#metodos").addEventListener("change", e => { pago.metodo = e.target.value; pintarMetodos(); });
+
 function pintarResumenPago() {
-  const calc = APX.calcular(itemsPago(), pago.paso >= 2 ? pago.zona : null, cupon);
+  const calc = CMB.calcular(itemsPago(), pago.paso >= 2 ? pago.zona : null, cupon, pago.paso >= 3 ? pago.metodo : null);
   const items = pago.pedido ? pago.pedido.items : calc.lineas;
-  $("#mini-items").innerHTML = items.map(l => { const p = APX.producto(l.id); return `<div class="mini-item"><img src="${p ? imagenDe(p, l.color) : placeholder}" alt=""><span>${esc(l.nombre)}<small>${esc(l.color)}${l.talla !== "Única" ? " · " + esc(l.talla) : ""} · ${l.cant} u.</small></span><b class="num">${Q(l.precio * l.cant)}</b></div>`; }).join("");
-  const r = pago.pedido || { subtotal: calc.subtotal, kit: calc.kit.monto, descCupon: calc.cupon.monto, envio: calc.envio, total: calc.total, cupon: calc.cupon.ok ? cupon : "" };
+  $("#mini-items").innerHTML = items.map(l => { const p = CMB.producto(l.id); return `<div class="mini-item"><img src="${p ? imagenDe(p, l.color) : placeholder}" alt=""><span>${esc(l.nombre)}<small>${esc(l.color)}${l.talla !== "Única" ? " · " + esc(l.talla) : ""} · ${l.cant} u.</small></span><b class="num">${Q(l.precio * l.cant)}</b></div>`; }).join("");
+  const r = pago.pedido || { subtotal: calc.subtotal, kit: calc.kit.monto, descCupon: calc.cupon.monto, envio: calc.envio, recargo: calc.recargo, total: calc.total, cupon: calc.cupon.ok ? cupon : "" };
   $("#resumen-pago").innerHTML = `
     <div><span>Subtotal</span><span>${Q(r.subtotal)}</span></div>
-    ${r.kit ? `<div class="verde"><span>Kit APEX</span><span>−${Q(r.kit)}</span></div>` : ""}
+    ${r.kit ? `<div class="verde"><span>Kit CUMBRE</span><span>−${Q(r.kit)}</span></div>` : ""}
     ${r.descCupon ? `<div class="verde"><span>Cupón ${esc(r.cupon)}</span><span>−${Q(r.descCupon)}</span></div>` : ""}
     <div><span>Envío</span><span>${pago.paso < 2 && !pago.pedido ? "Siguiente paso" : r.envio ? Q(r.envio) : "Sin costo"}</span></div>
+    ${r.recargo ? `<div><span>Contra entrega</span><span>${Q(r.recargo)}</span></div>` : ""}
     <div class="total"><span>Total</span><span>${Q(pago.pedido ? r.total : pago.paso < 2 ? calc.neto : calc.total)}</span></div>`;
 }
 
@@ -586,7 +758,7 @@ $('[data-paso="1"]').addEventListener("submit", e => {
   ].every(Boolean);
   if (!ok) { $(".campo.mal input", e.target)?.focus(); return; }
   Object.assign(pago.datos, { nombre: n, tel: t, correo: c });
-  guardarLocal("apex.datos", pago.datos);
+  guardarLocal("cumbre.datos", pago.datos);
   irPaso(2);
 });
 $('[data-paso="2"]').addEventListener("submit", e => {
@@ -601,13 +773,14 @@ $('[data-paso="2"]').addEventListener("submit", e => {
     if (!ok) return;
   }
   Object.assign(pago.datos, { zona: pago.zona, depto: $("#f-depto").value, muni: $("#f-muni").value, dir: $("#f-dir").value.trim(), ref: $("#f-ref").value.trim() });
-  guardarLocal("apex.datos", pago.datos);
+  guardarLocal("cumbre.datos", pago.datos);
   irPaso(3);
+  pintarMetodos();
 });
 function aplicarCuponPago() {
   cupon = $("#f-cupon").value.trim().toUpperCase();
-  guardarLocal("apex.cupon", cupon);
-  const calc = APX.calcular(itemsPago(), pago.zona, cupon);
+  guardarLocal("cumbre.cupon", cupon);
+  const calc = CMB.calcular(itemsPago(), pago.zona, cupon);
   const m = $("#cupon-msg-pago");
   m.textContent = calc.cupon.msg;
   m.className = "cupon-msg " + (calc.cupon.ok ? "ok" : cupon ? "mal" : "");
@@ -620,20 +793,21 @@ $("#f-cupon").addEventListener("keydown", e => { if (e.key === "Enter") { e.prev
 $("#confirmar").addEventListener("click", () => {
   const b = $("#confirmar");
   b.disabled = true;
-  const r = APX.pedir({
+  const r = CMB.pedir({
     cliente: { nombre: pago.datos.nombre, tel: pago.datos.tel, correo: pago.datos.correo },
     entrega: { zona: pago.zona, depto: pago.zona === "tienda" ? "" : pago.datos.depto, muni: pago.zona === "tienda" ? "" : pago.datos.muni, dir: pago.zona === "tienda" ? "" : pago.datos.dir, ref: pago.datos.ref || "", notas: $("#f-notas").value.trim() },
     items: itemsPago(),
-    cupon
+    cupon,
+    metodo: pago.metodo
   });
   b.disabled = false;
   if (r.error) { aviso(esc(r.error), { tipo: "mal", ms: 5000 }); return; }
   pago.pedido = r.pedido;
-  guardarLocal("apex.ultimo", { codigo: r.pedido.codigo, tel: pago.datos.tel });
+  guardarLocal("cumbre.ultimo", { codigo: r.pedido.codigo, tel: pago.datos.tel });
   carrito = [];
   cupon = "";
   guardarCarrito();
-  pintarTransferir();
+  if (r.pedido.metodo === "contra") pintarListoContra(r.pedido); else pintarTransferir();
   irPaso(4);
 });
 
@@ -641,7 +815,7 @@ function filaCopiar(etq, valor, copiable = true) {
   return `<div class="fila-t"><span>${etq}</span><b>${esc(valor)}${copiable ? `<button class="copiar" data-copiar="${esc(valor)}">Copiar</button>` : ""}</b></div>`;
 }
 function htmlTicket(ped) {
-  const b = APX.ajustes.banco;
+  const b = CMB.ajustes.banco;
   return `<div class="ticket">
     <span class="antetitulo">Transfiere a</span>
     ${filaCopiar("Banco", b.banco, false)}
@@ -669,10 +843,11 @@ function pintarTransferir() {
   const ped = pago.pedido;
   $("#paso-transferir").innerHTML = `
     <div class="tarjeta-blanca">
-      <span class="antetitulo" style="color:var(--naranja-osc)">Pedido apartado</span>
+      <span class="antetitulo" style="color:var(--rosa-osc)">Pedido apartado</span>
       <h2>Tu código es <span class="codigo">${ped.codigo}</span></h2>
-      <p style="margin:0;color:var(--suave)">Tus tallas quedan apartadas ${APX.ajustes.apartadoHoras} horas. Haz la transferencia con el código en la descripción y sube el comprobante.</p>
+      <p style="margin:0;color:var(--suave)">Tus tallas quedan apartadas ${CMB.ajustes.apartadoHoras} horas. Haz la transferencia con el código en la descripción y sube el comprobante.</p>
       ${htmlTicket(ped)}
+      ${htmlVence(ped)}
     </div>
     ${htmlSubir(ped)}
     <div class="navegacion-pago"><button class="btn claro" type="button" id="luego">Lo subo después</button></div>`;
@@ -689,7 +864,7 @@ document.addEventListener("click", async e => {
 
 async function achicar(archivo) {
   let blob = archivo;
-  if (archivo.type === "application/pdf" || /\.pdf$/i.test(archivo.name)) blob = await APX_OCR.pdfAImagen(archivo);
+  if (archivo.type === "application/pdf" || /\.pdf$/i.test(archivo.name)) blob = await CMB_OCR.pdfAImagen(archivo);
   const url = URL.createObjectURL(blob);
   const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
   const k = Math.min(1, 1100 / Math.max(img.width, img.height));
@@ -719,7 +894,7 @@ function activarSubir(raiz, ped, alEnviar) {
     try { img = await achicar(archivo); } catch (err) { lectura.innerHTML = `<p class="cupon-msg mal">No pudimos abrir ese archivo. Prueba con una foto.</p>`; return; }
     let r = null;
     try {
-      r = await APX_OCR.leer(img.blob, ped.total, p => { const i = $(".progreso i", lectura); if (i) i.style.setProperty("--p", Math.max(0.05, p)); });
+      r = await CMB_OCR.leer(img.blob, ped.total, p => { const i = $(".progreso i", lectura); if (i) i.style.setProperty("--p", Math.max(0.05, p)); });
     } catch (err) { r = null; }
     const coincide = r && r.monto != null && Math.abs(r.monto - ped.total) < 0.01;
     lectura.innerHTML = `<div class="vista-comp">
@@ -735,7 +910,7 @@ function activarSubir(raiz, ped, alEnviar) {
     <div class="navegacion-pago" style="margin-top:var(--s4)"><button class="btn claro chico" type="button" data-otra>Escoger otra</button><button class="btn" type="button" data-enviar>Enviar comprobante</button></div>`;
     $("[data-otra]", lectura).onclick = () => input.click();
     $("[data-enviar]", lectura).onclick = () => {
-      APX.adjuntarComprobante(ped.codigo, img.dataUrl, r ? { banco: r.banco, monto: r.monto, referencia: r.referencia, fecha: r.fecha } : null);
+      CMB.adjuntarComprobante(ped.codigo, img.dataUrl, r ? { banco: r.banco, monto: r.monto, referencia: r.referencia, fecha: r.fecha } : null);
       alEnviar();
     };
   }
@@ -743,7 +918,99 @@ function activarSubir(raiz, ped, alEnviar) {
 
 function mensajeWa(ped) {
   const lineas = ped.items.map(i => `• ${i.cant} × ${i.nombre} (${i.color}${i.talla !== "Única" ? ", " + i.talla : ""}) — ${Q(i.precio * i.cant)}`);
-  return [`Hola APEX SPORTS, hice el pedido ${ped.codigo}.`, "", ...lineas, "", `Total: ${Q(ped.total)}`, `A nombre de: ${ped.cliente.nombre}`].join("\n");
+  return [`Hola CUMBRE, hice el pedido ${ped.codigo}.`, "", ...lineas, "", `Total: ${Q(ped.total)}`, `A nombre de: ${ped.cliente.nombre}`].join("\n");
+}
+
+function htmlVence(ped) {
+  return `<div class="vence"><span>${ico("reloj")} Tu apartado vence en <b data-vence="${CMB.vence(ped)}">${restante(CMB.vence(ped))}</b></span><span class="vence-acc"><button class="btn claro chico" type="button" data-ics="${ped.codigo}">${ico("calendario")} Recordármelo</button><button class="btn claro chico" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button></span></div>`;
+}
+function restante(fin) {
+  const ms = fin - Date.now();
+  if (ms <= 0) return "unos minutos";
+  const h = Math.floor(ms / 36e5), m = Math.floor((ms % 36e5) / 6e4);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+setInterval(() => $$("[data-vence]").forEach(el => { el.textContent = restante(Number(el.dataset.vence)); }), 30000);
+
+function descargar(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function recordatorio(ped) {
+  const b = CMB.ajustes.banco;
+  const fin = new Date(CMB.vence(ped));
+  const ini = new Date(Math.max(Date.now() + 36e5, fin.getTime() - 4 * 36e5));
+  const f = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const t = s => String(s).replace(/[\\;,]/g, m => "\\" + m);
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CUMBRE//Tienda//ES", "BEGIN:VEVENT", `UID:${ped.codigo}@cumbre`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(ini)}`, `DTEND:${f(new Date(ini.getTime() + 30 * 6e4))}`, `SUMMARY:${t(`Transferir ${Q(ped.total)} a CUMBRE (${ped.codigo})`)}`, `DESCRIPTION:${t(`${b.banco} · cuenta ${b.tipo.toLowerCase()} ${b.numero} a nombre de ${b.nombre}. Pon ${ped.codigo} en la descripción y sube el comprobante en Mi pedido.`)}`, "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", "DESCRIPTION:CUMBRE", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  descargar(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${ped.codigo}-recordatorio.ics`);
+}
+function imprimir(html) {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  f.setAttribute("aria-hidden", "true");
+  document.body.append(f);
+  f.onload = async () => {
+    try { await Promise.race([f.contentDocument.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    f.contentWindow.focus();
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 60000);
+  };
+  f.srcdoc = html;
+}
+function resumenPdf(ped) {
+  const b = CMB.ajustes.banco;
+  const z = (CMB.ajustes.zonas.find(x => x.id === ped.entrega.zona) || {}).nombre || "";
+  const fila = (a, v, cl = "") => `<tr class="${cl}"><td>${a}</td><td class="d">${v}</td></tr>`;
+  imprimir(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Pedido ${ped.codigo} · CUMBRE</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>
+    @page{size:letter;margin:16mm}*{box-sizing:border-box}body{margin:0;font-family:Archivo,sans-serif;color:#0d1326;font-size:12px}
+    .cab{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:14px;border-bottom:3px solid #0a0f1f}
+    .marca{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px;letter-spacing:.06em;font-stretch:125%}
+    h1{margin:18px 0 4px;font-size:22px;font-stretch:118%;text-transform:uppercase}.suave{color:#4e5774}
+    .dos{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}.caja{padding:12px;border:1px solid #d6dbeb;border-radius:10px}.caja b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#4e5774;margin-bottom:6px}
+    table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid #e3e6f2;text-align:left}th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#4e5774}.d{text-align:right;font-variant-numeric:tabular-nums}
+    .tot td{border:0;padding:4px 6px}.gran td{font-size:16px;font-weight:900;border-top:2px solid #0a0f1f;padding-top:8px}.verde td{color:#17804a}
+    .pie{margin-top:22px;padding:12px;border-radius:10px;background:#eef0f8}
+  </style></head><body>
+    <div class="cab"><span class="marca"><svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3 30 28h-7.6L16 16.6 9.6 28H2Z" fill="#0a0f1f"/><path d="M16 3l4.5 8H11.5Z" fill="#f490b8"/></svg>CUMBRE</span><span class="suave">Supera tus límites. Conquista tu cima.</span></div>
+    <h1>Pedido ${ped.codigo}</h1><div class="suave">${new Date(ped.t).toLocaleString("es-GT", { dateStyle: "long", timeStyle: "short" })} · ${esc(CMB.estadoN(ped.estado))}</div>
+    <div class="dos"><div class="caja"><b>Cliente</b>${esc(ped.cliente.nombre)}<br>${esc(ped.cliente.tel)}${ped.cliente.correo ? "<br>" + esc(ped.cliente.correo) : ""}</div>
+    <div class="caja"><b>Entrega</b>${esc(z)}${ped.entrega.zona === "tienda" ? "" : `<br>${esc(ped.entrega.dir)}<br>${esc(ped.entrega.muni)}, ${esc(ped.entrega.depto)}`}</div></div>
+    <table><thead><tr><th>Producto</th><th>Variante</th><th class="d">Cant.</th><th class="d">Precio</th><th class="d">Total</th></tr></thead><tbody>
+    ${ped.items.map(i => `<tr><td>${esc(i.nombre)}</td><td>${esc(i.color)}${i.talla !== "Única" ? " · " + esc(i.talla) : ""}</td><td class="d">${i.cant}</td><td class="d">${Q(i.precio)}</td><td class="d">${Q(i.precio * i.cant)}</td></tr>`).join("")}
+    </tbody></table>
+    <table style="width:280px;margin-left:auto;margin-top:10px" class="tot">${fila("Subtotal", Q(ped.subtotal))}${ped.kit ? fila("Kit CUMBRE", "−" + Q(ped.kit), "verde") : ""}${ped.descCupon ? fila("Cupón " + esc(ped.cupon), "−" + Q(ped.descCupon), "verde") : ""}${fila("Envío", ped.envio ? Q(ped.envio) : "Sin costo")}${ped.recargo ? fila("Contra entrega", Q(ped.recargo)) : ""}${fila("Total", Q(ped.total), "gran")}</table>
+    <div class="pie">${ped.metodo === "contra" ? `<b>Pago contra entrega.</b> Pagas ${Q(ped.total)} en efectivo al recibir.` : `<b>Pago por transferencia.</b> ${esc(b.banco)} · cuenta ${esc(b.tipo.toLowerCase())} ${esc(b.numero)} a nombre de ${esc(b.nombre)}. Escribe <b>${ped.codigo}</b> en la descripción.`}</div>
+  </body></html>`);
+}
+document.addEventListener("click", e => {
+  const i = e.target.closest("[data-ics]");
+  const r = e.target.closest("[data-resumen]");
+  const ped = (i || r) && CMB.pedido((i || r).dataset.ics || (i || r).dataset.resumen);
+  if (!ped) return;
+  if (i) recordatorio(ped); else resumenPdf(ped);
+});
+
+function pintarListoContra(ped) {
+  $("#paso-transferir").innerHTML = `<div class="tarjeta-blanca listo-pedido">
+    <span class="sello">${ico("check", 'style="width:34px;height:34px"')}</span>
+    <h2>Pedido confirmado</h2>
+    <span class="codigo">${ped.codigo}</span>
+    <p style="margin:0;color:var(--suave);max-width:44ch">Te escribimos por WhatsApp para coordinar la entrega. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> en efectivo cuando te llegue.</p>
+    <div class="navegacion-pago" style="justify-content:center">
+      <button class="btn claro" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button>
+      <a class="btn claro" href="${CMB.waUrl(mensajeWa(ped))}" target="_blank" rel="noopener">${ico("chat")} Avisar por WhatsApp</a>
+      <button class="btn oscuro" type="button" id="ver-mio">Ver mi pedido</button>
+    </div>
+  </div>`;
+  $("#pasos").querySelectorAll("li").forEach(li => { li.classList.remove("actual"); li.classList.add("hecho"); });
+  $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirMiPedido(ped.codigo, ped.cliente.tel); };
 }
 
 function pintarListo(ped, subido) {
@@ -751,9 +1018,11 @@ function pintarListo(ped, subido) {
     <span class="sello">${ico(subido ? "check" : "reloj", 'style="width:34px;height:34px"')}</span>
     <h2>${subido ? "Recibimos tu comprobante" : "Tu pedido está apartado"}</h2>
     <span class="codigo">${ped.codigo}</span>
-    <p style="margin:0;color:var(--suave);max-width:44ch">${subido ? "Lo revisamos y te avisamos por WhatsApp cuando el pago esté aprobado. Puedes ver el avance en «Mi pedido»." : `Tienes ${APX.ajustes.apartadoHoras} horas para transferir. Cuando tengas el comprobante, súbelo en «Mi pedido» con tu código y teléfono.`}</p>
+    <p style="margin:0;color:var(--suave);max-width:44ch">${subido ? "Lo revisamos y te avisamos por WhatsApp cuando el pago esté aprobado. Puedes ver el avance en «Mi pedido»." : `Tienes ${CMB.ajustes.apartadoHoras} horas para transferir. Cuando tengas el comprobante, súbelo en «Mi pedido» con tu código y teléfono.`}</p>
+    ${subido ? "" : htmlVence(ped)}
     <div class="navegacion-pago" style="justify-content:center">
-      <a class="btn claro" href="${APX.waUrl(mensajeWa(ped))}" target="_blank" rel="noopener">${ico("chat")} Avisar por WhatsApp</a>
+      ${subido ? `<button class="btn claro" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button>` : ""}
+      <a class="btn claro" href="${CMB.waUrl(mensajeWa(ped))}" target="_blank" rel="noopener">${ico("chat")} Avisar por WhatsApp</a>
       <button class="btn oscuro" type="button" id="ver-mio">Ver mi pedido</button>
     </div>
   </div>`;
@@ -763,8 +1032,8 @@ function pintarListo(ped, subido) {
 
 let miPedido = null;
 function abrirMiPedido(codigo, tel) {
-  APX.recargar();
-  const p = APX.buscarPedido(codigo, tel);
+  CMB.recargar();
+  const p = CMB.buscarPedido(codigo, tel);
   if (!p) return false;
   miPedido = { codigo: p.codigo, tel };
   pintarMiPedido();
@@ -773,9 +1042,11 @@ function abrirMiPedido(codigo, tel) {
 }
 function pintarMiPedido() {
   if (!miPedido) return;
-  const p = APX.buscarPedido(miPedido.codigo, miPedido.tel);
+  const p = CMB.buscarPedido(miPedido.codigo, miPedido.tel);
   if (!p) return;
-  const orden = ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
+  const contra = p.metodo === "contra";
+  const orden = contra ? ["recibido", "preparando", "enviado", "entregado"] : ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
+  const nombreE = e => contra && e === "recibido" ? "Pedido confirmado" : contra && e === "entregado" ? "Entregado y pagado" : CMB.estadoN(e);
   const fin = p.estado === "cancelado" || p.estado === "vencido";
   const idx = orden.indexOf(p.estado);
   const cuando = e => { const ev = [...p.eventos].reverse().find(x => x.e === e); return ev ? new Date(ev.t).toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
@@ -783,7 +1054,7 @@ function pintarMiPedido() {
   const rechazo = p.comprobante && p.comprobante.rechazado != null && p.estado === "recibido";
   $("#mipedido").innerHTML = `
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:start">
-      <div><span class="antetitulo" style="color:var(--naranja-osc)">Mi pedido</span><h2 id="mp-titulo" style="margin:6px 0 0">${p.codigo}</h2></div>
+      <div><span class="antetitulo" style="color:var(--rosa-osc)">Mi pedido</span><h2 id="mp-titulo" style="margin:6px 0 0">${p.codigo}</h2></div>
       <button class="btn-icono" data-cerrar aria-label="Cerrar">${ico("x")}</button>
     </div>
     <p style="color:var(--suave);margin:4px 0 var(--s5)">${esc(p.cliente.nombre)} · ${p.items.reduce((a, i) => a + i.cant, 0)} piezas · <b style="color:var(--texto)">${Q(p.total)}</b></p>
@@ -791,25 +1062,54 @@ function pintarMiPedido() {
     <ol class="linea-tiempo">${pasos.map(e => {
       const i = orden.indexOf(e);
       const cl = (e === "cancelado" || e === "vencido") ? "cancelado" : fin ? "hecho" : i < idx ? "hecho" : i === idx ? "actual" : "";
-      return `<li class="${cl}"><i>${cl === "hecho" ? ico("check", 'style="width:14px;height:14px"') : cl === "cancelado" ? ico("x", 'style="width:14px;height:14px"') : ""}</i><span><b>${APX.estadoN(e)}</b><small>${cuando(e) || (i > idx ? "Pendiente" : "")}${e === "enviado" && p.guia ? " · Guía " + esc(p.guia) : ""}</small></span></li>`;
+      return `<li class="${cl}"><i>${cl === "hecho" ? ico("check", 'style="width:14px;height:14px"') : cl === "cancelado" ? ico("x", 'style="width:14px;height:14px"') : ""}</i><span><b>${nombreE(e)}</b><small>${cuando(e) || (i > idx ? "Pendiente" : "")}${e === "enviado" && p.guia ? " · Guía " + esc(p.guia) : ""}</small></span></li>`;
     }).join("")}</ol>
-    ${p.estado === "recibido" ? htmlTicket(p) + `<div style="height:var(--s4)"></div>` + htmlSubir(p) : ""}
-    <div class="navegacion-pago" style="margin-top:var(--s5)"><a class="btn claro" href="${APX.waUrl(mensajeWa(p))}" target="_blank" rel="noopener">${ico("chat")} Escribir por WhatsApp</a><button class="btn oscuro" data-cerrar>Listo</button></div>`;
-  if (p.estado === "recibido") activarSubir($("#mipedido"), p, () => { aviso("Comprobante enviado. Lo revisamos y te avisamos."); pintarMiPedido(); });
+    ${contra && !fin && p.estado !== "entregado" ? `<p class="aviso-kit">${ico("billete")} Pagas ${Q(p.total)} en efectivo al recibir.</p>` : ""}
+    ${p.estado === "recibido" && !contra ? htmlTicket(p) + htmlVence(p) + `<div style="height:var(--s4)"></div>` + htmlSubir(p) : ""}
+    ${p.estado === "entregado" ? htmlCalificar(p) : ""}
+    <div class="navegacion-pago" style="margin-top:var(--s5)"><button class="btn claro" type="button" data-resumen="${p.codigo}">${ico("descargar")} Resumen PDF</button><a class="btn claro" href="${CMB.waUrl(mensajeWa(p))}" target="_blank" rel="noopener">${ico("chat")} WhatsApp</a><button class="btn oscuro" data-cerrar>Listo</button></div>`;
+  if (p.estado === "recibido" && !contra) activarSubir($("#mipedido"), p, () => { aviso("Comprobante enviado. Lo revisamos y te avisamos."); pintarMiPedido(); });
 }
+function htmlCalificar(p) {
+  const ids = [...new Set(p.items.map(i => i.id))];
+  return `<section class="calificar"><h3>¿Qué tal te fue?</h3><p>Tu reseña ayuda a otros a escoger. La publicamos después de revisarla.</p>
+    ${ids.map(id => {
+      const it = p.items.find(i => i.id === id);
+      const ya = CMB.resenas.find(r => r.codigo === p.codigo && r.pid === id);
+      const pr = CMB.producto(id);
+      return `<form class="calif-item" data-calificar="${id}">
+        <div class="calif-cab"><img src="${pr ? imagenDe(pr, it.color) : placeholder}" alt=""><b>${esc(it.nombre)}</b></div>
+        ${ya ? `<p class="cupon-msg ok">${ya.estado === "publicada" ? "Tu reseña ya está publicada." : "Gracias. Tu reseña está en revisión."}</p>` : `
+        <div class="poner-estrellas" role="radiogroup" aria-label="Calificación">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="e" value="${n}" class="sr" ${n === 5 ? "checked" : ""}><svg aria-hidden="true"><use href="#i-estrella"/></svg><span class="sr">${n} estrellas</span></label>`).join("")}</div>
+        <div class="campo"><label for="rs-${id}">Tu reseña</label><textarea class="entrada-texto" id="rs-${id}" name="t" maxlength="600" placeholder="¿Cómo te quedó? ¿Lo volverías a comprar?"></textarea></div>
+        <button class="btn oscuro chico" type="submit">Enviar reseña</button>`}
+      </form>`;
+    }).join("")}</section>`;
+}
+$("#mipedido").addEventListener("submit", e => {
+  const f = e.target.closest("[data-calificar]");
+  if (!f) return;
+  e.preventDefault();
+  const est = Number((f.querySelector("input[name=e]:checked") || {}).value || 5);
+  const txt = f.elements.t.value.trim();
+  if (txt.length < 4) { aviso("Escribe al menos unas palabras.", { tipo: "mal" }); return; }
+  if (CMB.agregarResena({ codigo: miPedido.codigo, tel: miPedido.tel, id: f.dataset.calificar, estrellas: est, texto: txt })) { aviso("Gracias por tu reseña."); pintarMiPedido(); }
+});
+
 $("#forma-consulta").addEventListener("submit", e => {
   e.preventDefault();
   const ok = abrirMiPedido($("#c-codigo").value, $("#c-tel").value);
   $("#c-msg").textContent = ok ? "" : "No encontramos un pedido con ese código y teléfono.";
 });
 
-APX.on(info => {
-  APX.recargar();
+CMB.on(info => {
+  CMB.recargar();
   if (info.tipo === "estado" && miPedido && info.codigo === miPedido.codigo && $("#mipedido").classList.contains("abierto")) {
     const caja = $("#mipedido [data-lectura]");
     if (!caja || !caja.innerHTML) pintarMiPedido();
-    aviso(`Tu pedido ${info.codigo}: ${APX.estadoN(info.estado).toLowerCase()}.`);
+    aviso(`Tu pedido ${info.codigo}: ${CMB.estadoN(info.estado).toLowerCase()}.`);
   }
+  if (info.tipo === "resena") { pintarRejilla(); if ($("#ficha").classList.contains("abierto")) pintarFicha(); }
   if (info.tipo === "producto" || info.tipo === "stock" || info.tipo === "ajustes" || info.tipo === "todo") {
     pintarCategorias();
     pintarTienda();
@@ -820,26 +1120,26 @@ APX.on(info => {
 });
 
 function pintarMarcador() {
-  $("#m-horas").textContent = APX.ajustes.apartadoHoras + " h";
-  $("#m-gratis").textContent = "Q " + APX.fmt(APX.ajustes.envioGratis).replace(".00", "");
-  $("#horas-apartado").textContent = APX.ajustes.apartadoHoras + " horas";
-  const wa = APX.waUrl("Hola APEX SPORTS, quiero información sobre sus productos.");
+  $("#m-horas").textContent = CMB.ajustes.apartadoHoras + " h";
+  $("#m-gratis").textContent = "Q " + CMB.fmt(CMB.ajustes.envioGratis).replace(".00", "");
+  $("#horas-apartado").textContent = CMB.ajustes.apartadoHoras + " horas";
+  const wa = CMB.waUrl("Hola CUMBRE, quiero información sobre sus productos.");
   $("#wa").href = wa;
   $("#pie-wa").href = wa;
-  $("#pie-ig").href = "https://instagram.com/" + encodeURIComponent(APX.ajustes.instagram || "");
+  $("#pie-ig").href = "https://instagram.com/" + encodeURIComponent(CMB.ajustes.instagram || "");
 }
 
 function kitItems() {
-  return APX.kitIds.map(k => ({ k, p: APX.producto(k.id) })).filter(x => x.p && x.p.activo).map(({ k, p }) => {
+  return CMB.kitIds.map(k => ({ k, p: CMB.producto(k.id) })).filter(x => x.p && x.p.activo).map(({ k, p }) => {
     const quiere = k.color && k.talla ? k : { color: k.color || p.colores[0].n, talla: k.talla || p.tallas[0] };
-    const libre = APX.disponible(p, quiere.color, quiere.talla) - enCarrito(p.id, quiere.color, quiere.talla) > 0;
+    const libre = CMB.disponible(p, quiere.color, quiere.talla) - enCarrito(p.id, quiere.color, quiere.talla) > 0;
     const v = libre ? quiere : primeraVariante(p);
     return v ? { id: p.id, color: v.color, talla: v.talla, cant: 1, p } : null;
   }).filter(Boolean);
 }
 function pintarTicketKit() {
   const its = kitItems();
-  const calc = APX.calcular(its, null, "");
+  const calc = CMB.calcular(its, null, "");
   $("#kit-titulo").textContent = its.length + " piezas";
   $("#kit-antes").textContent = Q(calc.subtotal);
   $("#kit-total").textContent = Q(calc.neto);
@@ -863,7 +1163,7 @@ async function iniciarPortada() {
   const portada = $("#portada");
   if (!hayWebGL() || pocaSenal) { portada.classList.add("sin3d"); return; }
   const its = kitItems();
-  $("#etiquetas").innerHTML = its.map(x => `<div class="etiqueta"><span>${esc(x.p.nombre)}</span><b>${Q(APX.precioDe(x.p, x.talla))}</b></div>`).join("");
+  $("#etiquetas").innerHTML = its.map(x => `<div class="etiqueta"><span>${esc(x.p.nombre)}</span><b>${Q(CMB.precioDe(x.p, x.talla))}</b></div>`).join("");
   try {
     const { iniciar } = await import("./portada.js");
     const etapas = $$(".etapa", portada);
@@ -872,17 +1172,18 @@ async function iniciarPortada() {
       canvas: $("#lienzo"),
       seccion: portada,
       etiquetas: $("#etiquetas"),
-      productos: its.map(x => ({ id: x.id, tipo: x.p.modelo, color: APX.hexDe(x.p, x.color), forma: x.p.forma })),
+      productos: its.map(x => ({ id: x.id, tipo: x.p.modelo, color: CMB.hexDe(x.p, x.color), forma: x.p.forma })),
       alProgreso: q => {
         const e = q < 0.3 ? 0 : q < 0.66 ? 1 : 2;
         if (e === actual) return;
         actual = e;
         portada.dataset.etapa = e;
+        document.body.classList.toggle("en-kit", e === 2);
         etapas.forEach((el, i) => { el.classList.toggle("activa", i === e); el.setAttribute("aria-hidden", String(i !== e)); });
       }
     });
     requestAnimationFrame(() => requestAnimationFrame(() => $("#lienzo").classList.add("listo")));
-    $("#lienzo").addEventListener("apx-3d-perdido", () => portada.classList.add("sin3d"));
+    $("#lienzo").addEventListener("cmb-3d-perdido", () => portada.classList.add("sin3d"));
   } catch (err) {
     portada.classList.add("sin3d");
   }
@@ -902,10 +1203,13 @@ async function entrada() {
   setTimeout(() => el.remove(), 700);
   iniciarLenis();
   setTimeout(() => { procesar(); iniciarPortada(); }, reducir ? 0 : 500);
+  setTimeout(() => { listoGiro = true; seguirGiro(); }, 2600);
 }
 
 $("#anio").textContent = new Date().getFullYear();
 pintarMarcador();
+pintarFavs();
+pintarVistos();
 pintarCategorias();
 pintarTienda();
 pintarContador();

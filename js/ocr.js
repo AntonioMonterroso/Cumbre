@@ -110,5 +110,5 @@
     return interpretar(data.text || "", esperado);
   }
 
-  window.APX_OCR = { leer, interpretar, pdfAImagen };
+  window.CMB_OCR = { leer, interpretar, pdfAImagen };
 })();

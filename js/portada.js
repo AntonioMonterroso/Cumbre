@@ -10,13 +10,13 @@ function lienzo(w, h, dibujar) {
   dibujar(c.getContext("2d"), w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
 function concreto() {
   const t = lienzo(512, 512, (g, w, h) => {
-    g.fillStyle = "#2b2d31"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#232a3d"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) {
       const x = Math.random() * w, y = Math.random() * h, r = 30 + Math.random() * 90;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -54,14 +54,16 @@ function madera() {
 }
 
 function puerta(n) {
-  return lienzo(256, 704, (g, w, h) => {
-    g.fillStyle = "#26292e"; g.fillRect(0, 0, w, h);
+  return lienzo(512, 1408, (g0) => {
+    g0.scale(2, 2);
+    const g = g0, w = 256, h = 704;
+    g.fillStyle = "#222b45"; g.fillRect(0, 0, w, h);
     const gr = g.createLinearGradient(0, 0, w, 0);
     gr.addColorStop(0, "rgba(255,255,255,0.04)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,0.12)");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 6; i++) {
       const y = 46 + i * 22;
-      g.fillStyle = "#101114"; g.beginPath(); g.roundRect(48, y, w - 96, 9, 4.5); g.fill();
+      g.fillStyle = "#0d1222"; g.beginPath(); g.roundRect(48, y, w - 96, 9, 4.5); g.fill();
       g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(52, y + 10, w - 104, 1.5);
     }
     for (let i = 0; i < 6; i++) {
@@ -77,10 +79,10 @@ function puerta(n) {
 }
 
 export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poca }) {
-  const movil = matchMedia("(max-width: 760px), (max-aspect-ratio: 4/5)").matches;
+  const movil = matchMedia("(max-width: 760px), (max-aspect-ratio: 1/1)").matches;
   const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !movil, powerPreference: "high-performance" });
-  let escala = Math.min(devicePixelRatio, movil ? 1.5 : 1.75);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  let escala = Math.min(devicePixelRatio, 2);
   renderer.setPixelRatio(escala);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -89,14 +91,14 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0c0d0f");
-  scene.fog = new THREE.Fog("#0c0d0f", 7, 15);
+  scene.background = new THREE.Color("#0a0f1f");
+  scene.fog = new THREE.Fog("#0a0f1f", 7, 15);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture;
   scene.environmentIntensity = 0.28;
 
-  scene.add(new THREE.HemisphereLight("#8e97a8", "#0c0d0f", 0.5));
-  const foco = new THREE.SpotLight("#fff0dc", 95, 12, 0.62, 0.75, 1.6);
+  scene.add(new THREE.HemisphereLight("#8fa3e0", "#0a0f1f", 0.55));
+  const foco = new THREE.SpotLight("#eef2ff", 95, 12, 0.62, 0.75, 1.6);
   foco.position.set(0.4, 5.2, 1.8);
   foco.target.position.set(0, 0.4, 0);
   foco.castShadow = true;
@@ -104,10 +106,10 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
   foco.shadow.bias = -0.0004;
   foco.shadow.radius = 5;
   scene.add(foco, foco.target);
-  const naranja = new THREE.PointLight("#ff5b1a", 16, 7, 1.6);
-  naranja.position.set(-2.6, 1.6, -0.9);
-  scene.add(naranja);
-  const fria = new THREE.PointLight("#9db8ff", 7, 7, 1.6);
+  const rosa = new THREE.PointLight("#ff8fc0", 18, 7, 1.6);
+  rosa.position.set(-2.6, 1.6, -0.9);
+  scene.add(rosa);
+  const fria = new THREE.PointLight("#8fb6ff", 11, 7, 1.6);
   fria.position.set(2.8, 1.2, -0.6);
   scene.add(fria);
   const frente = new THREE.DirectionalLight("#ffffff", 0.55);
@@ -125,21 +127,21 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
   for (let i = 0; i < nCasilleros; i++) {
     const x = (i - (nCasilleros - 1) / 2) * (ancho + 0.025);
     const mat = new THREE.MeshPhysicalMaterial({ map: puerta(i + 11), roughness: 0.5, metalness: 0.35, clearcoat: 0.25 });
-    const c = new THREE.Mesh(new THREE.BoxGeometry(ancho, 2.3, 0.5), [new THREE.MeshStandardMaterial({ color: "#1d1f23", roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: "#1d1f23", roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: "#1d1f23" }), new THREE.MeshStandardMaterial({ color: "#1d1f23" }), mat, new THREE.MeshStandardMaterial({ color: "#1d1f23" })]);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(ancho, 2.3, 0.5), [new THREE.MeshStandardMaterial({ color: "#1a2238", roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: "#1a2238", roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: "#1a2238" }), new THREE.MeshStandardMaterial({ color: "#1a2238" }), mat, new THREE.MeshStandardMaterial({ color: "#1a2238" })]);
     c.position.set(x, 1.15 + 0.12, -1.7);
     c.castShadow = c.receiveShadow = true;
     pared.add(c);
   }
-  const zocalo = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025) + 0.1, 0.12, 0.46), new THREE.MeshStandardMaterial({ color: "#121316", roughness: 0.7 }));
+  const zocalo = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025) + 0.1, 0.12, 0.46), new THREE.MeshStandardMaterial({ color: "#0e1427", roughness: 0.7 }));
   zocalo.position.set(0, 0.06, -1.68);
   pared.add(zocalo);
-  const cornisa = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025) + 0.2, 0.1, 0.62), new THREE.MeshStandardMaterial({ color: "#16181b", roughness: 0.6 }));
+  const cornisa = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025) + 0.2, 0.1, 0.62), new THREE.MeshStandardMaterial({ color: "#111830", roughness: 0.6 }));
   cornisa.position.set(0, 2.47, -1.64);
   pared.add(cornisa);
-  const led = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025), 0.018, 0.02), new THREE.MeshBasicMaterial({ color: "#ff6a2b" }));
+  const led = new THREE.Mesh(new THREE.BoxGeometry(nCasilleros * (ancho + 0.025), 0.018, 0.02), new THREE.MeshBasicMaterial({ color: "#ff9cc8" }));
   led.position.set(0, 2.415, -1.33);
   pared.add(led);
-  const muro = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), new THREE.MeshStandardMaterial({ color: "#151619", roughness: 0.95 }));
+  const muro = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), new THREE.MeshStandardMaterial({ color: "#10162a", roughness: 0.95 }));
   muro.position.set(0, 4, -1.96);
   pared.add(muro);
   scene.add(pared);
@@ -154,7 +156,7 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
     t.castShadow = t.receiveShadow = true;
     banca.add(t);
   }
-  const matPata = new THREE.MeshStandardMaterial({ color: "#2e3136", roughness: 0.35, metalness: 0.9 });
+  const matPata = new THREE.MeshStandardMaterial({ color: "#2b3450", roughness: 0.35, metalness: 0.9 });
   for (const x of [-1.45, 1.45]) {
     for (const z of [-0.2, 0.2]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, ALTO - 0.05, 0.05), matPata);
@@ -186,7 +188,7 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
     const B = new THREE.Vector3(x, ALTO - caja.min.y + 0.002, (i % 2 ? 0.04 : -0.04));
     const disperso = movil
       ? [[-0.75, 2.15, 0.6], [0.7, 2.35, 0.3], [-0.2, 1.75, 1.2], [0.55, 1.45, 1.0], [-0.85, 1.25, 0.9], [0.1, 2.7, -0.2]]
-      : [[0.55, 2.05, 0.9], [1.75, 2.45, 0.1], [1.05, 2.85, -0.4], [1.35, 1.35, 1.1], [2.45, 1.45, 0.3], [0.25, 1.2, 1.6]];
+      : [[-0.85, 2.05, 0.7], [0.75, 2.45, 0.1], [-0.05, 2.85, -0.4], [0.35, 1.35, 1.1], [1.35, 1.6, 0.3], [-1.25, 1.25, 0.9]];
     const A = new THREE.Vector3(...disperso[i % disperso.length]);
     const qA = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4 + i * 0.7, i * 1.3, 0.2 - i * 0.5));
     return { obj, A, B, qA, qB, fase: i * 1.7, id: pr.id };
@@ -194,8 +196,8 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
 
   const cam = new THREE.PerspectiveCamera(movil ? 46 : 36, 1, 0.1, 60);
   const CAM = movil
-    ? [{ p: [0, 1.75, 5.6], m: [0, 1.6, 0] }, { p: [0, 2.5, 6.6], m: [0, 0.75, 0] }, { p: [0.78, 6.1, 0.34], m: [0.78, 0.45, 0] }]
-    : [{ p: [0, 1.55, 5.0], m: [0.35, 1.45, 0] }, { p: [0, 1.95, 4.3], m: [0, 0.7, 0] }, { p: [0, 3.35, 1.85], m: [0, 0.45, 0.05] }];
+    ? [{ p: [0, 1.75, 5.6], m: [0, 1.6, 0] }, { p: [0, 2.5, 6.6], m: [0, 0.75, 0] }, { p: [0.5, 6.5, -0.01], m: [0.5, 0.45, -0.35] }]
+    : [{ p: [0, 1.55, 5.0], m: [0, 1.5, 0] }, { p: [0, 1.95, 4.3], m: [0, 0.7, 0] }, { p: [0, 3.35, 1.85], m: [0, 0.45, 0.05] }];
   const vp = new THREE.Vector3(), vm = new THREE.Vector3();
   const ARRIBA_M = new THREE.Vector3(-1, 0.0001, 0);
   const raton = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -250,6 +252,20 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
     const influjo = 1 - lim(q / 0.5);
     vp.x += raton.sx * 0.6 * influjo;
     vp.y -= raton.sy * 0.3 * influjo;
+    const kC = suave(lim((q - 0.55) / 0.27));
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+    let ox = 0, oy = 0, lejos = 1;
+    if (movil) {
+      const fy = Math.min(0.56, 470 / h);
+      oy = -(fy / 2) * h * (1 - kC);
+      lejos = 1 + 0.3 * (1 - kC);
+    } else {
+      const f = Math.min(0.44, 620 / w);
+      ox = -(f / 2) * w;
+      lejos = (1 / (1 - f * 0.78)) * (1 + 0.32 * kC);
+    }
+    vp.sub(vm).multiplyScalar(lejos).add(vm);
+    cam.setViewOffset(w, h, ox, oy, w, h);
     cam.position.copy(vp);
     cam.lookAt(vm);
 
@@ -263,17 +279,19 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
       pz.obj.quaternion.slerpQuaternions(qa, pz.qB, l);
       const el = marcas[i];
       if (el) {
+        const alLado = movil && kC > 0.5;
         v.copy(pz.obj.position);
-        v.y += 0.22;
+        if (alLado) v.z -= 0.3; else v.y += 0.22;
         v.project(cam);
         const op = lim((q - 0.6) / 0.12);
-        el.style.transform = `translate(${(v.x * 0.5 + 0.5) * canvas.clientWidth}px, ${(-v.y * 0.5 + 0.5) * canvas.clientHeight}px) translate(-50%, -100%)`;
+        el.classList.toggle("lado", alLado);
+        el.style.transform = `translate(${(v.x * 0.5 + 0.5) * canvas.clientWidth}px, ${(-v.y * 0.5 + 0.5) * canvas.clientHeight}px) ${alLado ? "translate(0, -50%)" : "translate(-50%, -100%)"}`;
         el.style.opacity = op.toFixed(3);
         el.style.visibility = op > 0.01 ? "visible" : "hidden";
       }
     });
 
-    led.material.color.setHSL(0.045, 1, 0.55 + Math.sin(t * 2) * 0.02);
+    led.material.color.setHSL(0.93, 1, 0.78 + Math.sin(t * 2) * 0.02);
     renderer.render(scene, cam);
 
     tiempos.push(now);
@@ -316,7 +334,7 @@ export function iniciar({ canvas, seccion, etiquetas, productos, alProgreso, poc
     renderer.forceContextLoss();
   }
   addEventListener("pagehide", destruir, { once: true });
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); vivo = false; canvas.dispatchEvent(new CustomEvent("apx-3d-perdido", { bubbles: true })); });
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); vivo = false; canvas.dispatchEvent(new CustomEvent("cmb-3d-perdido", { bubbles: true })); });
 
   return { destruir };
 }

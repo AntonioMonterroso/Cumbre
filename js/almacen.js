@@ -1,8 +1,8 @@
 "use strict";
-window.APX = (() => {
-  const D = window.APX_DATOS;
-  const LLAVE = "apex.demo.v1";
-  const canal = "BroadcastChannel" in window ? new BroadcastChannel("apex-demo") : null;
+window.CMB = (() => {
+  const D = window.CMB_DATOS;
+  const LLAVE = "cumbre.demo.v1";
+  const canal = "BroadcastChannel" in window ? new BroadcastChannel("cumbre-demo") : null;
   const oyentes = new Set();
   let S = null;
 
@@ -47,7 +47,7 @@ window.APX = (() => {
       g.fillStyle = "#fff"; g.font = "bold 22px sans-serif"; g.fillText("Banco Industrial", 24, 52);
       g.fillStyle = "#1a1b1e"; g.font = "bold 20px sans-serif"; g.fillText("Transferencia exitosa", 24, 136);
       g.font = "15px sans-serif"; g.fillStyle = "#555";
-      const filas = [["Fecha", fecha], ["Cuenta destino", "000-000000-0"], ["Nombre", "APEX SPORTS, S.A."], ["Referencia", ref], ["Monto", "Q " + total.toFixed(2)]];
+      const filas = [["Fecha", fecha], ["Cuenta destino", "000-000000-0"], ["Nombre", "CUMBRE, S.A."], ["Referencia", ref], ["Monto", "Q " + total.toFixed(2)]];
       filas.forEach(([a, b], i) => {
         g.fillStyle = "#777"; g.fillText(a, 24, 196 + i * 58);
         g.fillStyle = "#1a1b1e"; g.font = "bold 18px sans-serif"; g.fillText(b, 24, 220 + i * 58); g.font = "15px sans-serif";
@@ -75,35 +75,38 @@ window.APX = (() => {
       }
       const [depto, muni, zona] = lugares[Math.floor(r() * lugares.length)];
       const nombre = nombres[i % nombres.length];
-      const tel = "0" + String(100 + Math.floor(r() * 899)) + " " + String(1000 + Math.floor(r() * 8999));
-      const cupon = r() < 0.18 ? "APEX10" : "";
-      const calc = calcularCon(prods, D.ajustes, D.cupones, items, zona, cupon);
+      const ni = i % nombres.length;
+      const tel = "0" + String(301 + ni * 17) + " " + String(1000 + ni * 373);
+      const cupon = r() < 0.18 ? "CUMBRE10" : "";
+      const metodo = (zona === "capital" || zona === "depto") && r() < 0.35 && i < n - 3 ? "contra" : "transferencia";
+      const calc = calcularCon(prods, D.ajustes, D.cupones, items, zona, cupon, metodo);
       let estado;
       if (dias > 6) estado = r() < 0.08 ? "cancelado" : "entregado";
       else if (dias > 3) estado = ["enviado", "entregado", "entregado"][Math.floor(r() * 3)];
       else if (dias > 1) estado = ["pagado", "preparando", "enviado"][Math.floor(r() * 3)];
       else estado = ["revision", "recibido", "revision", "pagado"][i % 4];
       if (i >= n - 3) estado = ["revision", "recibido", "revision"][n - 1 - i];
-      const codigo = "APX-" + (1001 + i);
-      const orden = ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
+      const codigo = "CMB-" + (1001 + i);
+      if (metodo === "contra" && (estado === "revision" || estado === "pagado")) estado = "preparando";
+      const orden = metodo === "contra" ? ["recibido", "preparando", "enviado", "entregado"] : ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
       const eventos = [];
       const hasta = estado === "cancelado" ? 1 : orden.indexOf(estado);
-      for (let k = 0; k <= hasta; k++) eventos.push({ e: orden[k], t: t + k * (3 + r() * 9) * 36e5, quien: k < 2 ? "Cliente" : "APEX" });
-      if (estado === "cancelado") eventos.push({ e: "cancelado", t: t + 30 * 36e5, quien: "APEX", nota: "El cliente pidió cancelar" });
+      for (let k = 0; k <= hasta; k++) eventos.push({ e: orden[k], t: t + k * (3 + r() * 9) * 36e5, quien: k < 2 ? "Cliente" : "CUMBRE" });
+      if (estado === "cancelado") eventos.push({ e: "cancelado", t: t + 30 * 36e5, quien: "CUMBRE", nota: "El cliente pidió cancelar" });
       const fecha = new Date(t + 2 * 36e5).toLocaleDateString("es-GT");
       const ref = String(70000000 + Math.floor(r() * 9999999));
-      const conComp = estado !== "recibido";
+      const conComp = metodo !== "contra" && estado !== "recibido";
       lista.push({
         codigo, t, estado, eventos,
         cliente: { nombre, tel, correo: "" },
         entrega: { zona, depto, muni, dir: zona === "tienda" ? "" : "Zona " + (1 + Math.floor(r() * 18)), ref: "" },
         items: calc.lineas.map(l => ({ id: l.id, nombre: l.nombre, color: l.color, talla: l.talla, cant: l.cant, precio: l.precio })),
-        subtotal: calc.subtotal, kit: calc.kit.monto, cupon: calc.cupon.ok ? cupon : "", descCupon: calc.cupon.monto, envio: calc.envio, total: calc.total,
+        subtotal: calc.subtotal, kit: calc.kit.monto, cupon: calc.cupon.ok ? cupon : "", descCupon: calc.cupon.monto, envio: calc.envio, recargo: calc.recargo, total: calc.total, metodo,
         comprobante: conComp ? { img: i >= n - 8 ? comprobanteDemo(calc.total, ref, fecha) : null, ocr: { banco: "Banco Industrial", monto: calc.total, referencia: ref, fecha } } : null,
         guia: ["enviado", "entregado"].includes(estado) && zona !== "tienda" ? "CGT-" + (480000 + i * 37) : "",
         demo: true
       });
-      if (estado === "recibido" || estado === "revision") for (const it of items) {
+      if ((estado === "recibido" || estado === "revision")) for (const it of items) {
         const p = prods.find(x => x.id === it.id);
         const k = llave(it.color, it.talla);
         if (p.stock[k] < it.cant) p.stock[k] = it.cant + 2;
@@ -123,6 +126,7 @@ window.APX = (() => {
       cupones: copia(D.cupones),
       pedidos: [],
       movimientos: [],
+      resenas: [],
       seq: 1047
     };
     estado.pedidos = sembrarPedidos(productos, r);
@@ -139,6 +143,8 @@ window.APX = (() => {
 
   function cargar() {
     S = leer() || sembrar();
+    if (!S.resenas) S.resenas = [];
+    S.ajustes = { ...copia(D.ajustes), ...S.ajustes };
     vencer();
     escribir(false);
   }
@@ -166,7 +172,7 @@ window.APX = (() => {
   function vencer() {
     const lim = (S.ajustes.apartadoHoras || 48) * 36e5;
     for (const p of S.pedidos) {
-      if (p.estado === "recibido" && !p.demo && ahora() - p.t > lim) {
+      if (p.estado === "recibido" && p.metodo !== "contra" && !p.demo && ahora() - p.t > lim) {
         liberar(p);
         p.estado = "vencido";
         p.eventos.push({ e: "vencido", t: ahora(), quien: "Sistema" });
@@ -197,7 +203,12 @@ window.APX = (() => {
     return { ok: true, monto, msg: c.tipo === "pct" ? c.valor + " % de descuento" : "Q " + fmt(c.valor) + " de descuento", cupon: c };
   }
 
-  function calcularCon(prods, aj, cupones, items, zonaId, codigo) {
+  function contraPermitida(aj, zonaId) {
+    const c = aj.contra || {};
+    return !!(c.activo && (c.zonas || []).includes(zonaId));
+  }
+
+  function calcularCon(prods, aj, cupones, items, zonaId, codigo, metodo) {
     const lineas = [];
     for (const it of items) {
       const p = prods.find(x => x.id === it.id);
@@ -217,10 +228,11 @@ window.APX = (() => {
     let envio = zona ? zona.precio : 0;
     const gratis = zona && zona.id !== "tienda" && aj.envioGratis && neto >= aj.envioGratis;
     if (gratis) envio = 0;
-    return { lineas, subtotal, kit, cupon, envio, gratis: !!gratis, zona, neto, total: redondear(neto + envio), faltaGratis: aj.envioGratis ? Math.max(0, redondear(aj.envioGratis - neto)) : 0 };
+    const recargo = metodo === "contra" && contraPermitida(aj, zonaId) ? Number((aj.contra || {}).recargo || 0) : 0;
+    return { lineas, subtotal, kit, cupon, envio, recargo, gratis: !!gratis, zona, neto, total: redondear(neto + envio + recargo), faltaGratis: aj.envioGratis ? Math.max(0, redondear(aj.envioGratis - neto)) : 0 };
   }
 
-  const calcular = (items, zonaId, codigo) => calcularCon(S.productos, S.ajustes, S.cupones, items, zonaId, codigo);
+  const calcular = (items, zonaId, codigo, metodo) => calcularCon(S.productos, S.ajustes, S.cupones, items, zonaId, codigo, metodo);
 
   function apartar(p, it, signo) {
     const k = llave(it.color, it.talla);
@@ -230,24 +242,25 @@ window.APX = (() => {
     for (const it of ped.items) { const p = producto(it.id); if (p) apartar(p, it, -1); }
   }
 
-  function pedir({ cliente, entrega, items, cupon }) {
+  function pedir({ cliente, entrega, items, cupon, metodo = "transferencia" }) {
     S = leer() || S;
     for (const it of items) {
       const p = producto(it.id);
       if (!p || !p.activo) return { error: "Uno de los productos ya no está a la venta." };
       if (disponible(p, it.color, it.talla) < it.cant) return { error: `De ${p.nombre} (${it.color}, ${it.talla}) solo quedan ${disponible(p, it.color, it.talla)}.`, id: it.id };
     }
-    const calc = calcular(items, entrega.zona, cupon);
+    if (metodo === "contra" && !contraPermitida(S.ajustes, entrega.zona)) return { error: "El pago contra entrega no está disponible para esa forma de entrega." };
+    const calc = calcular(items, entrega.zona, cupon, metodo);
     if (calc.cupon.ok) calc.cupon.cupon.usos++;
     for (const it of items) apartar(producto(it.id), it, 1);
     S.seq++;
     const ped = {
-      codigo: "APX-" + S.seq, t: ahora(), estado: "recibido",
+      codigo: "CMB-" + S.seq, t: ahora(), estado: "recibido",
       eventos: [{ e: "recibido", t: ahora(), quien: "Cliente" }],
       cliente, entrega,
       items: calc.lineas.map(l => ({ id: l.id, nombre: l.nombre, color: l.color, talla: l.talla, cant: l.cant, precio: l.precio })),
       subtotal: calc.subtotal, kit: calc.kit.monto, cupon: calc.cupon.ok ? cupon.toUpperCase() : "", descCupon: calc.cupon.monto,
-      envio: calc.envio, total: calc.total, comprobante: null, guia: ""
+      envio: calc.envio, recargo: calc.recargo, total: calc.total, comprobante: null, guia: "", metodo
     };
     S.pedidos.push(ped);
     escribir(true, { tipo: "pedido-nuevo", codigo: ped.codigo });
@@ -281,7 +294,7 @@ window.APX = (() => {
     if (!p) return;
     const antes = p.estado;
     const activo = e => e === "recibido" || e === "revision";
-    if (activo(antes) && estado === "pagado") {
+    if (activo(antes) && ["pagado", "preparando", "enviado", "entregado"].includes(estado)) {
       for (const it of p.items) {
         const q = producto(it.id); if (!q) continue;
         const k = llave(it.color, it.talla);
@@ -296,8 +309,34 @@ window.APX = (() => {
     if (estado === "recibido" && antes === "revision") p.comprobante = p.comprobante ? { ...p.comprobante, rechazado: extra.nota || "" } : null;
     if (extra.guia != null) p.guia = extra.guia;
     p.estado = estado;
-    p.eventos.push({ e: estado, t: ahora(), quien: extra.quien || "APEX", nota: extra.nota || "" });
+    p.eventos.push({ e: estado, t: ahora(), quien: extra.quien || "CUMBRE", nota: extra.nota || "" });
     escribir(true, { tipo: "estado", codigo, estado });
+  }
+
+  function vence(p) { return p.t + (S.ajustes.apartadoHoras || 48) * 36e5; }
+
+  function agregarResena({ codigo, tel, id, estrellas, texto }) {
+    S = leer() || S;
+    const p = buscarPedido(codigo, tel);
+    if (!p || p.estado !== "entregado" || !p.items.some(i => i.id === id)) return false;
+    S.resenas = S.resenas || [];
+    const ya = S.resenas.find(r => r.codigo === p.codigo && r.pid === id);
+    const nombre = p.cliente.nombre.split(" ")[0] + " " + ((p.cliente.nombre.split(" ")[1] || "")[0] || "") + ".";
+    const r = { id: ya ? ya.id : "r" + Date.now().toString(36), pid: id, codigo: p.codigo, nombre: nombre.replace(/ \.$/, ""), estrellas: Math.min(5, Math.max(1, Math.round(estrellas))), texto: String(texto || "").slice(0, 600), t: ahora(), estado: "pendiente" };
+    if (ya) Object.assign(ya, r); else S.resenas.unshift(r);
+    escribir(true, { tipo: "resena", codigo: p.codigo });
+    return true;
+  }
+  function resenaEstado(rid, estado) {
+    S = leer() || S;
+    if (estado === "quitar") S.resenas = S.resenas.filter(r => r.id !== rid);
+    else { const r = S.resenas.find(x => x.id === rid); if (r) r.estado = estado; }
+    escribir(true, { tipo: "resena" });
+  }
+  function resenasDe(pid) { return (S.resenas || []).filter(r => r.pid === pid && r.estado === "publicada"); }
+  function promedio(pid) {
+    const l = resenasDe(pid);
+    return l.length ? { n: l.length, prom: l.reduce((a, r) => a + r.estrellas, 0) / l.length } : null;
   }
 
   function guardarProducto(q) {
@@ -373,9 +412,10 @@ window.APX = (() => {
     get cupones() { return S.cupones; },
     get pedidos() { return S.pedidos; },
     get movimientos() { return S.movimientos; },
+    get resenas() { return S.resenas || []; },
     categorias: D.categorias, estados: D.estados, guia: D.tallasGuia, kitIds: D.kit,
     on, producto, precioDe, disponible, totalDisponible, llave, calcular, pedir, pedido, buscarPedido,
     adjuntarComprobante, cambiarEstado, guardarProducto, nuevoId, ajustarStock, guardarCupon, quitarCupon,
-    guardarAjustes, restablecer, fmt, Q, estadoN, estadoCorto, hexDe, waUrl, esc, recargar: () => { S = leer() || S; }
+    guardarAjustes, restablecer, vence, agregarResena, resenaEstado, resenasDe, promedio, contraPermitida: z => contraPermitida(S.ajustes, z), fmt, Q, estadoN, estadoCorto, hexDe, waUrl, esc, recargar: () => { S = leer() || S; }
   };
 })();

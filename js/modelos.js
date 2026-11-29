@@ -3,14 +3,15 @@ import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const NEGRO = "#1a1b1e";
-const NARANJA = "#ff5b1a";
+const ROSA = "#f08fb8";
+const NOCHE = "#1b2340";
 
 function acento(hex) {
   const c = new THREE.Color(hex);
   const hsl = {};
   c.getHSL(hsl);
-  if (hsl.h > 0.02 && hsl.h < 0.08 && hsl.s > 0.7) return NEGRO;
-  return NARANJA;
+  if ((hsl.h > 0.88 || hsl.h < 0.02) && hsl.s > 0.4 && hsl.l > 0.55) return NOCHE;
+  return ROSA;
 }
 
 function claro(hex) {
@@ -168,7 +169,7 @@ function cinturon(color) {
 
 function lentes(color) {
   const g = new THREE.Group();
-  const espejo = new THREE.MeshPhysicalMaterial({ color: "#ff7a3d", metalness: 1, roughness: 0.06, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 520] });
+  const espejo = new THREE.MeshPhysicalMaterial({ color: "#c9a8ff", metalness: 1, roughness: 0.06, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 520] });
   const lente = malla(new THREE.SphereGeometry(0.62, 96, 32, Math.PI * 0.5 - 0.95, 1.9, Math.PI * 0.5 - 0.22, 0.46), espejo);
   lente.scale.set(1, 1, 0.9);
   g.add(lente);
@@ -373,11 +374,12 @@ const POSE = {
 export const pose = tipo => POSE[tipo] || [0.2, -0.4, 0];
 
 let estudio = null;
+const LADO = 640;
 function prepararEstudio() {
   if (estudio) return estudio;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
-  renderer.setSize(560, 560, false);
+  renderer.setSize(LADO, LADO, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -436,6 +438,44 @@ export function miniatura(tipo, color, forma) {
   } catch (err) {
     return null;
   }
+}
+
+const giros = new Map();
+export const CUADROS_GIRO = 9;
+export function giro(tipo, color, forma, arco = 0.55) {
+  const k = tipo + "|" + color + "|" + (forma || "");
+  if (giros.has(k)) return giros.get(k);
+  const pr = new Promise(ok => {
+    try {
+      const e = prepararEstudio();
+      const m = crear(tipo, color, forma, 1.25);
+      const [rx, ry, rz] = pose(tipo);
+      m.rotation.set(rx, ry, rz);
+      m.updateMatrixWorld(true);
+      const caja = new THREE.Box3().setFromObject(m);
+      m.position.y -= caja.min.y;
+      const g = new THREE.Group();
+      g.add(m);
+      e.scene.add(g);
+      const alto = caja.max.y - caja.min.y;
+      e.cam.position.set(0, 0.45 + alto * 0.35, 3.2);
+      e.cam.lookAt(0, alto * 0.46, 0);
+      const tira = document.createElement("canvas");
+      tira.width = LADO * CUADROS_GIRO;
+      tira.height = LADO;
+      const ctx = tira.getContext("2d");
+      for (let i = 0; i < CUADROS_GIRO; i++) {
+        g.rotation.y = -arco + (2 * arco * i) / (CUADROS_GIRO - 1);
+        e.renderer.render(e.scene, e.cam);
+        ctx.drawImage(e.renderer.domElement, i * LADO, 0);
+      }
+      e.scene.remove(g);
+      liberar(m);
+      tira.toBlob(b => ok(b ? URL.createObjectURL(b) : null), "image/webp", 0.86);
+    } catch (err) { ok(null); }
+  });
+  giros.set(k, pr);
+  return pr;
 }
 
 export function hayWebGL() {
