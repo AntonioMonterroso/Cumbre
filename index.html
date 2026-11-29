@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>APEX SPORTS · Supera tus límites</title>
+<meta name="description" content="Tienda deportiva en Guatemala: running, gym, calcetas y accesorios. Arma tu kit, paga por transferencia y recibe en todo el país.">
+<meta name="theme-color" content="#0c0d0f">
+<meta property="og:title" content="APEX SPORTS · Supera tus límites. Conquista tu cima.">
+<meta property="og:description" content="Running, gym, calcetas y accesorios. Arma tu kit y recibe en todo Guatemala.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0d0f'/%3E%3Cpath d='M16 6 27 26h-6l-5-9-5 9H5Z' fill='%23fff'/%3E%3Cpath d='M16 6l3.6 6.5h-7.2Z' fill='%23ff5b1a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="css/tienda.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SportingGoodsStore","name":"APEX SPORTS","slogan":"Supera tus límites. Conquista tu cima.","areaServed":"GT","currenciesAccepted":"GTQ","paymentAccepted":"Transferencia bancaria"}</script>
+</head>
+<body class="bloqueado">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-bolsa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></symbol>
+    <symbol id="i-filtro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-basura" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-atras" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-camion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+    <symbol id="i-regla" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0ZM14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></symbol>
+    <symbol id="i-giro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-cambio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-paquete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7l8.7 5 8.7-5M12 22V12"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-marca" viewBox="0 0 32 32"><path d="M16 3 30 28h-7.6L16 16.6 9.6 28H2Z" fill="currentColor"/><path d="M16 3l4.5 8H11.5Z" fill="#ff5b1a"/></symbol>
+  </defs>
+</svg>
+
+<div class="entrada" id="entrada" aria-hidden="true">
+  <div class="entrada-logo">
+    <svg class="base" viewBox="0 0 300 120"><use href="#i-marca" x="0" y="8" width="104" height="104" color="#fff"/><text x="116" y="88" fill="#fff" font-family="Archivo, sans-serif" font-weight="900" font-size="78" style="font-stretch:125%">APEX</text></svg>
+    <svg class="lleno" viewBox="0 0 300 120"><use href="#i-marca" x="0" y="8" width="104" height="104" color="#fff"/><text x="116" y="88" fill="#fff" font-family="Archivo, sans-serif" font-weight="900" font-size="78" style="font-stretch:125%">APEX</text></svg>
+  </div>
+</div>
+
+<header class="barra">
+  <div class="envoltura">
+    <a class="marca" href="#" aria-label="APEX SPORTS, inicio"><svg><use href="#i-marca"/></svg><span>APEX <b>SPORTS</b></span></a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#tienda">Tienda</a>
+      <a href="#categorias">Categorías</a>
+      <a href="#kit">Arma tu kit</a>
+      <a href="#consulta">Mi pedido</a>
+    </nav>
+    <div class="acciones">
+      <button class="btn-icono" id="abrir-busqueda" aria-label="Buscar productos"><svg class="icono"><use href="#i-buscar"/></svg></button>
+      <button class="btn-icono boton-carrito" id="abrir-carrito" aria-label="Abrir carrito"><svg class="icono"><use href="#i-bolsa"/></svg><span class="contador vacio num" id="contador">0</span></button>
+      <button class="btn-icono solo-movil" id="abrir-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-movil"><svg class="icono"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+<nav class="menu-movil" id="menu-movil" aria-label="Menú">
+  <a href="#tienda">Tienda</a>
+  <a href="#categorias">Categorías</a>
+  <a href="#kit">Arma tu kit</a>
+  <a href="#consulta">Mi pedido</a>
+</nav>
+
+<main>
+  <section class="portada" id="portada" data-etapa="0" aria-label="Portada">
+    <div class="portada-fija">
+      <canvas id="lienzo" aria-hidden="true"></canvas>
+      <div class="portada-velo"></div>
+      <div class="etiquetas" id="etiquetas" aria-hidden="true"></div>
+
+      <div class="etapa etapa-0 activa">
+        <span class="antetitulo">Tu equipo. Tu reto. Tu cima.</span>
+        <h1><span class="linea"><span>Supera tus</span></span><span class="linea"><span>límites.</span></span><span class="linea"><span><em>Conquista tu cima.</em></span></span></h1>
+        <p class="bajada">Running, gym, calcetas y accesorios. Escoge tu talla, arma tu kit y te lo llevamos a cualquier departamento.</p>
+        <div class="botones tocable">
+          <a class="btn" href="#tienda">Ver la tienda <svg class="icono"><use href="#i-flecha"/></svg></a>
+          <a class="btn fantasma" href="#kit">Arma tu kit</a>
+        </div>
+      </div>
+
+      <div class="etapa etapa-1" aria-hidden="true">
+        <span class="antetitulo">Una maleta. Seis piezas.</span>
+        <h2>Lo que usas cada semana, junto.</h2>
+        <p>Botella, guantes, calcetas, cinturón, lentes y banda. Lo básico para entrenar, en orden sobre la banca.</p>
+      </div>
+
+      <div class="etapa etapa-2" aria-hidden="true">
+        <div class="ticket-kit tocable">
+          <div>
+            <span class="antetitulo">Tu kit APEX</span>
+            <h2 id="kit-titulo">6 piezas</h2>
+          </div>
+          <div class="cifras">
+            <s id="kit-antes" class="num"></s>
+            <strong id="kit-total" class="num"></strong>
+            <small id="kit-ahorro"></small>
+          </div>
+          <button class="btn" id="agregar-kit"><svg class="icono"><use href="#i-bolsa"/></svg> Agregar el kit al carrito</button>
+        </div>
+      </div>
+
+      <div class="pista-bajar" aria-hidden="true">Baja para armar tu kit<i></i></div>
+    </div>
+  </section>
+
+  <section class="marcador" aria-label="Cómo trabajamos">
+    <ol class="envoltura">
+      <li><strong class="num" id="m-horas">48 h</strong><span>apartamos tu talla mientras haces la transferencia</span></li>
+      <li><strong class="num">22</strong><span>departamentos con entrega a domicilio</span></li>
+      <li><strong class="num">15 días</strong><span>para cambiar de talla si no te quedó</span></li>
+      <li><strong class="num" id="m-gratis">Q 400</strong><span>de compra y el envío corre por nuestra cuenta</span></li>
+    </ol>
+  </section>
+
+  <section class="seccion" id="categorias">
+    <div class="envoltura">
+      <div class="cabeza">
+        <div>
+          <span class="antetitulo">Categorías</span>
+          <h2>Entrena a tu manera</h2>
+        </div>
+        <p>Cuatro líneas, una misma idea: equipo que aguante el ritmo que le pongas.</p>
+      </div>
+      <div class="categorias" id="lista-categorias"></div>
+    </div>
+  </section>
+
+  <section class="seccion tienda" id="tienda">
+    <div class="envoltura">
+      <div class="cabeza">
+        <div>
+          <span class="antetitulo">Tienda</span>
+          <h2>Explora el equipo</h2>
+        </div>
+        <p>Toca un producto para verlo en 3D, escoger color y talla y ver cuántas quedan.</p>
+      </div>
+      <div class="herramientas">
+        <div class="campo">
+          <label for="buscar">Buscar</label>
+          <div class="con-icono"><svg class="icono"><use href="#i-buscar"/></svg><input class="entrada-texto" id="buscar" type="search" autocomplete="off" placeholder="Calcetas, guantes, botella…"></div>
+        </div>
+        <div class="campo">
+          <label for="orden">Ordenar</label>
+          <select class="selector" id="orden">
+            <option value="destacados">Destacados</option>
+            <option value="vendidos">Más vendidos</option>
+            <option value="menor">Precio: menor a mayor</option>
+            <option value="mayor">Precio: mayor a menor</option>
+            <option value="nuevos">Nuevos primero</option>
+          </select>
+        </div>
+        <button class="btn claro boton-filtros" id="abrir-filtros"><svg class="icono"><use href="#i-filtro"/></svg> Filtros <span id="n-filtros"></span></button>
+      </div>
+      <div class="chips" id="chips-cat" role="group" aria-label="Categorías"></div>
+      <div class="cuerpo-tienda">
+        <aside class="filtros" id="filtros-lado" aria-label="Filtros"></aside>
+        <div>
+          <div class="resultado"><span id="resultado" aria-live="polite"></span><button class="limpiar" id="limpiar" hidden>Quitar filtros</button></div>
+          <div class="rejilla"><div class="rejilla-int" id="rejilla"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion kit" id="kit">
+    <div class="envoltura">
+      <div class="cabeza">
+        <div>
+          <span class="antetitulo">Arma tu kit</span>
+          <h2>Tres categorías, <span id="kit-pct-t">10 %</span> menos</h2>
+        </div>
+        <p>Si en tu carrito hay productos de tres categorías distintas, el descuento se aplica solo a todo el pedido.</p>
+      </div>
+      <div class="pasos-kit" id="pasos-kit"></div>
+      <div class="barra-kit">
+        <p id="kit-mensaje">Tu carrito está vacío.</p>
+        <a class="btn" href="#tienda">Seguir armando</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="consulta">
+    <div class="envoltura consulta">
+      <div class="cabeza" style="margin:0">
+        <div>
+          <span class="antetitulo">Mi pedido</span>
+          <h2>¿Ya compraste?</h2>
+        </div>
+        <p>Escribe tu código de pedido y tu teléfono para ver en qué va, subir tu comprobante o escribirnos.</p>
+      </div>
+      <form class="forma-consulta" id="forma-consulta" novalidate>
+        <div class="campo"><label for="c-codigo">Código</label><input class="entrada-texto" id="c-codigo" placeholder="APX-1048" autocomplete="off" required></div>
+        <div class="campo"><label for="c-tel">Teléfono</label><input class="entrada-texto" id="c-tel" inputmode="tel" placeholder="5555 1234" autocomplete="tel" required></div>
+        <button class="btn oscuro" type="submit">Ver pedido</button>
+        <p class="cupon-msg mal" id="c-msg" style="grid-column:1/-1;margin:0"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="envoltura">
+    <div class="pie-arriba">
+      <div>
+        <a class="marca" href="#" style="color:#fff"><svg><use href="#i-marca"/></svg><span>APEX <b>SPORTS</b></span></a>
+        <p class="lema">Supera tus límites. Conquista tu cima.</p>
+      </div>
+      <div>
+        <h3>Tienda</h3>
+        <ul id="pie-cats"></ul>
+      </div>
+      <div>
+        <h3>Ayuda</h3>
+        <ul>
+          <li><a href="#consulta">Mi pedido</a></li>
+          <li><button type="button" id="pie-guia">Guía de tallas</button></li>
+          <li><a id="pie-wa" href="#" target="_blank" rel="noopener">WhatsApp</a></li>
+          <li><a id="pie-ig" href="#" target="_blank" rel="noopener">Instagram</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="pie-abajo">
+      <span>© <span id="anio"></span> APEX SPORTS · Guatemala</span>
+      <span>Pagos por transferencia bancaria</span>
+    </div>
+  </div>
+</footer>
+
+<a class="wa-flotante" id="wa" href="#" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp"><svg class="icono"><use href="#i-chat"/></svg><span>WhatsApp</span></a>
+
+<div class="fondo-modal" id="fondo"></div>
+
+<aside class="cajon" id="carrito" role="dialog" aria-modal="true" aria-labelledby="carrito-titulo" aria-hidden="true">
+  <div class="cajon-cab"><h2 id="carrito-titulo">Tu carrito</h2><button class="btn-icono" data-cerrar aria-label="Cerrar carrito"><svg class="icono"><use href="#i-x"/></svg></button></div>
+  <div class="cajon-cuerpo" id="carrito-cuerpo" data-lenis-prevent></div>
+  <div class="cajon-pie" id="carrito-pie"></div>
+</aside>
+
+<aside class="cajon izq" id="cajon-filtros" role="dialog" aria-modal="true" aria-labelledby="filtros-titulo" aria-hidden="true">
+  <div class="cajon-cab"><h2 id="filtros-titulo">Filtros</h2><button class="btn-icono" data-cerrar aria-label="Cerrar filtros"><svg class="icono"><use href="#i-x"/></svg></button></div>
+  <div class="cajon-cuerpo filtros" id="filtros-cajon" style="position:static" data-lenis-prevent></div>
+  <div class="cajon-pie"><button class="btn oscuro ancho-total" data-cerrar id="ver-resultados">Ver resultados</button></div>
+</aside>
+
+<div class="ficha" id="ficha" role="dialog" aria-modal="true" aria-labelledby="ficha-nombre" aria-hidden="true">
+  <div class="ficha-visor" id="ficha-visor"><canvas id="ficha-lienzo" aria-label="Vista 3D del producto, arrastra para girarlo"></canvas><span class="giro"><svg class="icono" style="width:14px;height:14px"><use href="#i-giro"/></svg>Arrastra para girar</span></div>
+  <div class="ficha-info" id="ficha-info" data-lenis-prevent></div>
+</div>
+
+<div class="dialogo" id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-titulo" aria-hidden="true">
+  <h2 id="guia-titulo">Guía de tallas</h2>
+  <table class="tabla" id="guia-tabla"></table>
+  <p style="color:var(--suave);font-size:var(--t-s)">¿Quedaste entre dos tallas? Escoge la mayor. Tienes 15 días para cambiarla.</p>
+  <button class="btn oscuro ancho-total" data-cerrar>Entendido</button>
+</div>
+
+<div class="pago" id="pago" role="dialog" aria-modal="true" aria-label="Pago" aria-hidden="true" data-lenis-prevent>
+  <div class="pago-barra">
+    <div class="envoltura">
+      <button class="btn-icono" id="pago-volver" aria-label="Volver"><svg class="icono"><use href="#i-atras"/></svg></button>
+      <ol class="pasos" id="pasos"><li data-p="1"><i>1</i><span>Tus datos</span></li><li data-p="2"><i>2</i><span>Entrega</span></li><li data-p="3"><i>3</i><span>Pago</span></li></ol>
+      <button class="btn-icono" id="pago-cerrar" aria-label="Cerrar"><svg class="icono"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <div class="envoltura pago-cuerpo">
+    <div id="pago-pasos">
+      <form class="pago-paso" data-paso="1" novalidate>
+        <div class="tarjeta-blanca">
+          <h2>Tus datos</h2>
+          <div class="rejilla-campos">
+            <div class="campo todo"><label for="f-nombre">Nombre completo</label><input class="entrada-texto" id="f-nombre" autocomplete="name" required><span class="error"></span></div>
+            <div class="campo"><label for="f-tel">Teléfono o WhatsApp</label><input class="entrada-texto" id="f-tel" inputmode="tel" autocomplete="tel" placeholder="5555 1234" required><span class="error"></span></div>
+            <div class="campo"><label for="f-correo">Correo <span class="ayuda">(opcional)</span></label><input class="entrada-texto" id="f-correo" type="email" autocomplete="email"><span class="error"></span></div>
+          </div>
+        </div>
+        <div class="navegacion-pago"><span></span><button class="btn oscuro" type="submit">Seguir a la entrega <svg class="icono"><use href="#i-flecha"/></svg></button></div>
+      </form>
+      <form class="pago-paso" data-paso="2" novalidate>
+        <div class="tarjeta-blanca">
+          <h2>¿Cómo lo recibes?</h2>
+          <div class="zonas" id="zonas" role="radiogroup" aria-label="Forma de entrega"></div>
+        </div>
+        <div class="tarjeta-blanca" id="direccion">
+          <h2>Dirección</h2>
+          <div class="rejilla-campos">
+            <div class="campo"><label for="f-depto">Departamento</label><select class="selector" id="f-depto" required></select><span class="error"></span></div>
+            <div class="campo"><label for="f-muni">Municipio</label><select class="selector" id="f-muni" required></select><span class="error"></span></div>
+            <div class="campo todo"><label for="f-dir">Dirección</label><input class="entrada-texto" id="f-dir" autocomplete="street-address" placeholder="Calle, número, zona, colonia" required><span class="error"></span></div>
+            <div class="campo todo"><label for="f-ref">Referencias <span class="ayuda">(opcional)</span></label><input class="entrada-texto" id="f-ref" placeholder="Portón negro, frente al parque"></div>
+          </div>
+        </div>
+        <div class="navegacion-pago"><button class="btn claro" type="button" data-atras>Atrás</button><button class="btn oscuro" type="submit">Seguir al pago <svg class="icono"><use href="#i-flecha"/></svg></button></div>
+      </form>
+      <div class="pago-paso" data-paso="3">
+        <div class="tarjeta-blanca">
+          <h2>Pago por transferencia</h2>
+          <p style="margin:0;color:var(--suave)">Al confirmar apartamos tus tallas por <b id="horas-apartado">48 horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.</p>
+          <div class="campo"><label for="f-cupon">Cupón <span class="ayuda">(opcional)</span></label><div class="cupon"><input class="entrada-texto" id="f-cupon" autocomplete="off" style="text-transform:uppercase"><button class="btn claro chico" type="button" id="aplicar-cupon-pago">Aplicar</button></div><span class="cupon-msg" id="cupon-msg-pago"></span></div>
+          <div class="campo"><label for="f-notas">Notas para el pedido <span class="ayuda">(opcional)</span></label><textarea class="entrada-texto" id="f-notas" placeholder="Horario para recibir, regalo, etc."></textarea></div>
+        </div>
+        <div class="navegacion-pago"><button class="btn claro" type="button" data-atras>Atrás</button><button class="btn" type="button" id="confirmar">Confirmar y apartar</button></div>
+      </div>
+      <div class="pago-paso" data-paso="4" id="paso-transferir"></div>
+    </div>
+    <aside class="lado-pago">
+      <div class="tarjeta-blanca">
+        <h2>Resumen</h2>
+        <div class="mini-items" id="mini-items" data-lenis-prevent></div>
+        <div class="resumen" id="resumen-pago"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="dialogo" id="mipedido" role="dialog" aria-modal="true" aria-labelledby="mp-titulo" aria-hidden="true" style="width:min(620px,100% - 32px)" data-lenis-prevent></div>
+
+<div class="avisos" id="avisos" aria-live="polite"></div>
+
+<script src="vendor/lenis.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/almacen.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/ocr.js"></script>
+<script type="module" src="js/tienda.js"></script>
+</body>
+</html>
