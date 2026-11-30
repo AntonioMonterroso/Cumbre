@@ -1192,18 +1192,11 @@ async function iniciarPortada() {
 async function entrada() {
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
-  const el = $("#entrada");
-  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]);
-  await new Promise(r => setTimeout(r, reducir ? 0 : 260));
-  el.classList.add("llenando");
-  await new Promise(r => setTimeout(r, reducir ? 100 : 1150 + 260));
-  el.classList.add("fuera");
-  document.body.classList.remove("bloqueado");
-  setTimeout(() => $("#portada").classList.add("entro"), 240);
-  setTimeout(() => el.remove(), 700);
+  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 600))]);
+  requestAnimationFrame(() => requestAnimationFrame(() => $("#portada").classList.add("entro")));
   iniciarLenis();
-  setTimeout(() => { procesar(); iniciarPortada(); }, reducir ? 0 : 500);
-  setTimeout(() => { listoGiro = true; seguirGiro(); }, 2600);
+  setTimeout(() => { procesar(); iniciarPortada(); }, reducir ? 0 : 350);
+  setTimeout(() => { listoGiro = true; seguirGiro(); }, 2200);
 }
 
 $("#anio").textContent = new Date().getFullYear();

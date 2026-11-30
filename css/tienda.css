@@ -95,18 +95,6 @@ button { cursor: pointer; }
 .btn-icono:active { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) { .btn-icono:hover { background: rgba(127, 127, 127, 0.14); } }
 
-.entrada {
-  position: fixed; inset: 0; z-index: 100;
-  display: grid; place-items: center;
-  background: var(--carbon);
-  transition: opacity 560ms var(--ease-out);
-}
-.entrada.fuera { opacity: 0; pointer-events: none; }
-.entrada-logo { position: relative; width: clamp(180px, 34vw, 420px); }
-.entrada-logo svg { width: 100%; height: auto; display: block; }
-.entrada-logo .base { opacity: 0.16; }
-.entrada-logo .lleno { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); }
-.entrada.llenando .lleno { clip-path: inset(0 0 0 0); transition: clip-path 1150ms var(--ease-in-out); }
 
 .barra {
   position: fixed; top: 0; left: 0; right: 0; z-index: 40;
@@ -707,3 +695,13 @@ a.calif { text-decoration: none; }
 .tarjeta.con-giro .tarjeta-foto .tira { opacity: 1; }
 .tarjeta.con-giro .tarjeta-foto img.listo:not(.tira) { opacity: 0; }
 .insignias { z-index: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .etapa-0 .antetitulo, .etapa-0 .bajada, .etapa-0 .botones { opacity: 0; transform: translateY(14px); transition: opacity 600ms var(--ease-out), transform 700ms var(--ease-out); }
+  .portada.entro .etapa-0 .antetitulo { opacity: 1; transform: none; }
+  .portada.entro .etapa-0 .bajada { opacity: 1; transform: none; transition-delay: 220ms; }
+  .portada.entro .etapa-0 .botones { opacity: 1; transform: none; transition-delay: 300ms; }
+  .portada.entro h1 .linea:nth-child(1) > span { transition-delay: 60ms; }
+  .portada.entro h1 .linea:nth-child(2) > span { transition-delay: 120ms; }
+  .portada.entro h1 .linea:nth-child(3) > span { transition-delay: 180ms; }
+}
