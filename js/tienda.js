@@ -258,7 +258,33 @@ function pintarContador() {
   if (n) c.classList.add("salta");
 }
 
-function agregar(id, color, talla, cant = 1, silencio = false) {
+function volar(origen) {
+  if (reducir || !origen || !origen.isConnected) return;
+  const r = origen.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+  const boton = $("#abrir-carrito");
+  const d = boton.getBoundingClientRect();
+  const c = document.createElement("img");
+  c.src = origen.currentSrc || origen.src;
+  c.alt = "";
+  c.className = "vuelo";
+  c.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  document.body.append(c);
+  const dx = d.left + d.width / 2 - (r.left + r.width / 2);
+  const dy = d.top + d.height / 2 - (r.top + r.height / 2);
+  const e = 28 / r.width;
+  const a = c.animate([
+    { transform: "translate(0, 0) scale(1)", opacity: 1, borderRadius: "14px" },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(${((1 + e) / 2).toFixed(3)})`, opacity: 1, borderRadius: "40px", offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${e.toFixed(3)})`, opacity: 0.3, borderRadius: "999px" }
+  ], { duration: 850, easing: "cubic-bezier(0.65, 0, 0.35, 1)" });
+  a.onfinish = () => {
+    c.remove();
+    boton.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  };
+}
+
+function agregar(id, color, talla, cant = 1, silencio = false, origen = null) {
   const p = CMB.producto(id);
   const hay = CMB.disponible(p, color, talla) - enCarrito(id, color, talla);
   if (hay < cant) {
@@ -268,6 +294,7 @@ function agregar(id, color, talla, cant = 1, silencio = false) {
   const x = carrito.find(c => c.id === id && c.color === color && c.talla === talla);
   if (x) x.cant += cant; else carrito.push({ id, color, talla, cant });
   guardarCarrito();
+  if (origen) volar(origen);
   if (!silencio) aviso(`<b>${esc(p.nombre)}</b> en tu carrito`, { img: imagenDe(p, color), accion: "Ver carrito", fn: abrirCarrito });
   return true;
 }
@@ -399,8 +426,11 @@ function tarjeta(p) {
   const desde = p.precioTalla ? "Desde " : "";
   const pr = CMB.promedio(p.id);
   return `<article class="tarjeta" data-id="${p.id}">
-    <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${ico("corazon")}</button>
-    <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}" src="${placeholder}" loading="lazy"><span class="insignias">${ins.join("")}</span></button>
+    <div class="tarjeta-media">
+      <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}" src="${placeholder}" loading="lazy"><span class="insignias">${ins.join("")}</span></button>
+      <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${ico("corazon")}</button>
+      ${total ? htmlRapida(p) : ""}
+    </div>
     ${total ? `<button class="agregar-rapido" data-rapido="${p.id}" aria-label="Agregar ${esc(p.nombre)}">${ico("mas")}</button>` : ""}
     <div class="tarjeta-info">
       <span class="marca-p">${esc(p.marca)}</span>
@@ -412,12 +442,66 @@ function tarjeta(p) {
   </article>`;
 }
 
+function htmlRapida(p) {
+  const libre = t => p.colores.find(c => CMB.disponible(p, c.n, t) - enCarrito(p.id, c.n, t) > 0);
+  if (p.tallas.length === 1) {
+    const c = libre(p.tallas[0]);
+    return c ? `<div class="rapida"><button type="button" class="rapida-una" data-rap="${p.id}" data-talla="${esc(p.tallas[0])}" data-color="${esc(c.n)}">${ico("bolsa")} Agregar · ${Q(p.precio)}</button></div>` : "";
+  }
+  return `<div class="rapida"><span>${p.precioTalla ? "Agrega tu peso" : "Agrega tu talla"}</span><div class="rapida-tallas">${p.tallas.map(t => { const c = libre(t); return `<button type="button" ${c ? `data-rap="${p.id}" data-talla="${esc(t)}" data-color="${esc(c.n)}"` : "disabled"} aria-label="Agregar talla ${esc(t)}">${esc(t)}</button>`; }).join("")}</div></div>`;
+}
+
+let rejillaVista = false;
+const SUAVE = "cubic-bezier(0.23, 1, 0.32, 1)";
+function olear(tarjetas, rej) {
+  if (!ioRevelar) return;
+  const cols = Math.max(1, getComputedStyle(rej).gridTemplateColumns.split(" ").filter(Boolean).length);
+  tarjetas.forEach((t, i) => {
+    const col = i % cols, fila = Math.floor(i / cols);
+    t.style.setProperty("--d", (col * 85 + (fila % 3) * 55) + "ms");
+    t.classList.add("ola");
+    ioRevelar.observe(t);
+  });
+}
 function pintarRejilla() {
   const r = lista();
   const rej = $("#rejilla");
+  const caja = rej.getBoundingClientRect();
+  const enVista = caja.bottom > 0 && caja.top < innerHeight;
+  const flip = rejillaVista && enVista && !reducir && "animate" in Element.prototype;
+  const antes = new Map();
+  if (flip) $$(".tarjeta:not(.saliendo)", rej).forEach(t => antes.set(t.dataset.id, { r: t.getBoundingClientRect(), el: t }));
+  $$(".tarjeta.saliendo", rej).forEach(t => t.remove());
   rej.innerHTML = r.length ? r.map(tarjeta).join("") : `<div class="vacio-lista" style="grid-column:1/-1"><p><b>No encontramos nada con esos filtros.</b></p><button class="btn claro chico" id="limpiar-vacio">Quitar filtros</button></div>`;
-  $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p); });
-  revelar($$(".tarjeta", rej), 70, matchMedia("(max-width: 640px)").matches ? 2 : 4, "cortina");
+  const tarjetas = $$(".tarjeta", rej);
+  tarjetas.forEach(t => { const p = CMB.producto(t.dataset.id); encolar($(".tarjeta-foto img", t), p); });
+  if (!flip) {
+    if (rejillaVista) tarjetas.forEach(t => t.classList.add("ola", "visto"));
+    else olear(tarjetas, rej);
+    rejillaVista = true;
+  } else {
+    let nuevas = 0;
+    tarjetas.forEach(t => {
+      t.classList.add("ola", "visto");
+      const a = antes.get(t.dataset.id);
+      if (a) {
+        const n = t.getBoundingClientRect();
+        const dx = a.r.left - n.left, dy = a.r.top - n.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 700, easing: SUAVE });
+        antes.delete(t.dataset.id);
+      } else {
+        t.animate([{ opacity: 0, transform: "scale(0.94)", filter: "blur(10px)" }, { opacity: 1, transform: "none", filter: "blur(0px)" }], { duration: 650, delay: 140 + Math.min(nuevas++, 8) * 45, easing: SUAVE, fill: "backwards" });
+      }
+    });
+    const base = rej.getBoundingClientRect();
+    antes.forEach(({ r: a, el }) => {
+      el.classList.add("saliendo");
+      el.style.cssText += `;position:absolute;left:${a.left - base.left}px;top:${a.top - base.top}px;width:${a.width}px;margin:0;pointer-events:none`;
+      rej.append(el);
+      const an = el.animate([{ opacity: 1, transform: "none", filter: "blur(0px)" }, { opacity: 0, transform: "scale(0.9)", filter: "blur(8px)" }], { duration: 420, easing: SUAVE, fill: "forwards" });
+      an.onfinish = () => el.remove();
+    });
+  }
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
   $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
   $("#limpiar").hidden = !activos;
@@ -429,7 +513,10 @@ function alternarFav(id) {
   const ya = favs.includes(id);
   favs = ya ? favs.filter(x => x !== id) : [id, ...favs];
   guardarLocal("cumbre.favs", favs);
-  $$(`[data-fav="${id}"]`).forEach(b => b.setAttribute("aria-pressed", String(!ya)));
+  $$(`[data-fav="${id}"]`).forEach(b => {
+    b.setAttribute("aria-pressed", String(!ya));
+    if (!ya && !reducir) { b.classList.remove("late"); void b.offsetWidth; b.classList.add("late"); }
+  });
   pintarFavs();
   if (!ya && p) aviso(`<b>${esc(p.nombre)}</b> en favoritos`, { img: imagenDe(p, p.colores[0].n), accion: "Ver", fn: () => abrirCapa($("#favoritos")) });
 }
@@ -465,11 +552,22 @@ $("#vistos").addEventListener("click", e => { const b = e.target.closest("[data-
 $("#rejilla").addEventListener("click", e => {
   const fv = e.target.closest("[data-fav]");
   if (fv) { alternarFav(fv.dataset.fav); return; }
+  const rp = e.target.closest("[data-rap]");
+  if (rp) {
+    const foto = $(".tarjeta-foto img", rp.closest(".tarjeta"));
+    if (agregar(rp.dataset.rap, rp.dataset.color, rp.dataset.talla, 1, false, foto)) {
+      const t = rp.closest(".tarjeta");
+      const nueva = htmlRapida(CMB.producto(rp.dataset.rap));
+      const vieja = $(".rapida", t);
+      if (vieja && nueva) vieja.outerHTML = nueva; else if (vieja) vieja.remove();
+    }
+    return;
+  }
   const v = e.target.closest("[data-ver]");
   const r = e.target.closest("[data-rapido]");
   if (r) {
     const p = CMB.producto(r.dataset.rapido);
-    if (p.colores.length === 1 && p.tallas.length === 1) { const v1 = primeraVariante(p); if (v1) agregar(p.id, v1.color, v1.talla); }
+    if (p.colores.length === 1 && p.tallas.length === 1) { const v1 = primeraVariante(p); if (v1) agregar(p.id, v1.color, v1.talla, 1, false, $(".tarjeta-foto img", r.closest(".tarjeta"))); }
     else abrirFicha(p.id);
     return;
   }
@@ -601,7 +699,7 @@ $("#ficha-info").addEventListener("click", e => {
     sel.cant = Math.max(1, Math.min(Math.max(1, hay), sel.cant + Number(k.dataset.cant)));
     pintarFicha();
   } else if (e.target.closest("#ficha-agregar")) {
-    if (agregar(p.id, sel.color, sel.talla, sel.cant)) { cerrarCapa($("#ficha")); }
+    if (agregar(p.id, sel.color, sel.talla, sel.cant, false, $("#ficha-img"))) { cerrarCapa($("#ficha")); }
   } else if (e.target.closest("[data-guia]")) abrirGuia();
   else if (o) abrirFicha(o.dataset.otro);
 });
