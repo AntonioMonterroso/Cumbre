@@ -1,13 +1,9 @@
-import { miniatura, hayWebGL, visor as crearVisor, giro, CUADROS_GIRO } from "./modelos.js";
-
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const { Q, esc } = CMB;
 const GEO = window.CMB_GEO;
 const ico = (n, extra = "") => `<svg class="icono" ${extra}><use href="#i-${n}"/></svg>`;
 const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const conexion = navigator.connection || {};
-const pocaSenal = conexion.saveData || /2g/.test(conexion.effectiveType || "");
 
 const guardarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const leerLocal = (k, d) => { try { const x = localStorage.getItem(k); return x ? JSON.parse(x) : d; } catch (e) { return d; } };
@@ -22,82 +18,42 @@ const filtro = { cat: "", texto: "", tallas: new Set(), colores: new Set(), max:
 let lenis = null;
 
 const placeholder = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#e8e5de"/></svg>');
-const cola = [];
-let trabajando = true;
-function imagenDe(p, color) {
-  if (p.foto) return p.foto;
-  return miniatura(p.modelo, CMB.hexDe(p, color || p.colores[0].n), p.forma) || placeholder;
+const esUnsplash = url => /images\.unsplash\.com/.test(url || "");
+function fotoTam(url, w) {
+  if (!url) return placeholder;
+  if (!esUnsplash(url)) return url;
+  return url.replace(/([?&])w=\d+/, "$1w=" + w).replace(/([?&])h=\d+/, "$1h=" + w);
 }
-function encolar(img, p, color) {
-  if (p.foto) { img.src = p.foto; img.onload = () => img.classList.add("listo"); return; }
-  cola.push([img, p, color]);
-  if (!trabajando) procesar();
-}
-function procesar() {
-  trabajando = true;
-  const paso = () => {
-    const t = performance.now();
-    while (cola.length && performance.now() - t < 12) {
-      const [img, p, color] = cola.shift();
-      if (!img.isConnected) continue;
-      img.src = imagenDe(p, color);
-      if (img.complete) img.classList.add("listo"); else img.onload = () => img.classList.add("listo");
-    }
-    if (cola.length) requestAnimationFrame(paso); else trabajando = false;
-  };
-  requestAnimationFrame(paso);
+function imagenDe(p, color, w = 400) { return p && p.foto ? fotoTam(p.foto, w) : placeholder; }
+function srcsetDe(p) { return p && esUnsplash(p.foto) ? [360, 600, 900, 1200].map(w => fotoTam(p.foto, w) + " " + w + "w").join(", ") : ""; }
+function encolar(img, p, tam = "(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 280px") {
+  const ss = srcsetDe(p);
+  if (ss) { img.srcset = ss; img.sizes = tam; }
+  img.decoding = "async";
+  img.onload = () => img.classList.add("listo");
+  img.src = imagenDe(p, null, 600);
+  if (img.complete && img.naturalWidth) img.classList.add("listo");
 }
 
-const puedeGirar = !reducir && hayWebGL() && !pocaSenal;
-const colaGiro = [];
-let girando = false, listoGiro = false;
-const ioGiro = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(en => {
-  if (!en.isIntersecting) return;
-  ioGiro.unobserve(en.target);
-  colaGiro.push(en.target);
-  seguirGiro();
-}), { rootMargin: "240px" }) : null;
-function seguirGiro() {
-  if (!listoGiro || girando || !colaGiro.length) return;
-  girando = true;
-  const t = colaGiro.shift();
-  requestAnimationFrame(async () => {
-    const p = t.isConnected && CMB.producto(t.dataset.id);
-    if (p && !p.foto && !t.querySelector(".tira")) {
-      const url = await giro(p.modelo, CMB.hexDe(p, p.colores[0].n), p.forma);
-      if (url && t.isConnected) {
-        const im = new Image();
-        im.className = "tira";
-        im.alt = "";
-        im.decoding = "async";
-        im.onload = () => { if (t.isConnected) { $(".tarjeta-foto", t).append(im); requestAnimationFrame(() => t.classList.add("con-giro")); } };
-        im.src = url;
-      }
-    }
-    girando = false;
-    if (window.requestIdleCallback) requestIdleCallback(seguirGiro, { timeout: 500 }); else setTimeout(seguirGiro, 80);
-  });
+const mov = { obj: 0, act: 0, raf: 0 };
+function moverFotos(v) {
+  mov.obj = Math.max(-1, Math.min(1, v));
+  if (!mov.raf) mov.raf = requestAnimationFrame(pasoMov);
 }
-const gir = { obj: (CUADROS_GIRO - 1) / 2, act: (CUADROS_GIRO - 1) / 2, f: -1, raf: 0 };
-function moverGiro(v) {
-  gir.obj = (Math.max(-1, Math.min(1, v)) + 1) / 2 * (CUADROS_GIRO - 1);
-  if (!gir.raf) gir.raf = requestAnimationFrame(pasoGiro);
+function pasoMov() {
+  mov.raf = 0;
+  mov.act += (mov.obj - mov.act) * 0.12;
+  $("#rejilla").style.setProperty("--px", mov.act.toFixed(3));
+  if (Math.abs(mov.obj - mov.act) > 0.002) mov.raf = requestAnimationFrame(pasoMov);
 }
-function pasoGiro() {
-  gir.raf = 0;
-  gir.act += (gir.obj - gir.act) * 0.22;
-  const f = Math.round(gir.act);
-  if (f !== gir.f) { gir.f = f; $("#rejilla").style.setProperty("--f", f); }
-  if (Math.abs(gir.obj - gir.act) > 0.04) gir.raf = requestAnimationFrame(pasoGiro);
-}
-if (puedeGirar) {
+if (!reducir) {
   addEventListener("deviceorientation", e => {
     if (e.gamma == null) return;
     const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
     const v = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
-    moverGiro(v / 22);
+    moverFotos(v / 22);
   });
-  if (matchMedia("(hover: hover) and (pointer: fine)").matches) $("#tienda").addEventListener("pointermove", e => moverGiro((e.clientX / innerWidth) * 2 - 1), { passive: true });
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) $("#tienda").addEventListener("pointermove", e => moverFotos((e.clientX / innerWidth) * 2 - 1), { passive: true });
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     const pedir = () => { DeviceOrientationEvent.requestPermission().catch(() => {}); };
     document.addEventListener("touchend", pedir, { once: true });
@@ -221,14 +177,8 @@ function pintarCategorias() {
   const cats = CMB.categorias;
   $("#lista-categorias").innerHTML = cats.map(c => {
     const n = CMB.productos.filter(p => p.activo && p.cat === c.id).length;
-    return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" data-modelo="${c.modelo}"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
+    return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" src="${esc(c.foto || "")}" loading="lazy" decoding="async"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
   }).join("");
-  $$("#lista-categorias img").forEach((img, i) => {
-    const c = cats[i];
-    const p = CMB.productos.find(x => x.modelo === c.modelo) || CMB.productos[0];
-    const color = i === 1 ? "Noche" : i === 0 ? "Rosa" : i === 3 ? "Noche" : (p.colores.find(x => x.n === "Blanco") || p.colores[0]).n;
-    cola.push([img, { ...p, colores: p.colores.concat([{ n: "Rosa", hex: "#f4a3c4" }, { n: "Noche", hex: "#1b2340" }]) }, color]);
-  });
   $("#lista-categorias").onclick = e => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
@@ -344,7 +294,7 @@ function tarjeta(p) {
   const pr = CMB.promedio(p.id);
   return `<article class="tarjeta" data-id="${p.id}">
     <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${ico("corazon")}</button>
-    <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}, color ${esc(p.colores[0].n)}" src="${placeholder}"><span class="insignias">${ins.join("")}</span></button>
+    <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}" src="${placeholder}" loading="lazy"><span class="insignias">${ins.join("")}</span></button>
     ${total ? `<button class="agregar-rapido" data-rapido="${p.id}" aria-label="Agregar ${esc(p.nombre)}">${ico("mas")}</button>` : ""}
     <div class="tarjeta-info">
       <span class="marca-p">${esc(p.marca)}</span>
@@ -360,7 +310,7 @@ function pintarRejilla() {
   const r = lista();
   const rej = $("#rejilla");
   rej.innerHTML = r.length ? r.map(tarjeta).join("") : `<div class="vacio-lista" style="grid-column:1/-1"><p><b>No encontramos nada con esos filtros.</b></p><button class="btn claro chico" id="limpiar-vacio">Quitar filtros</button></div>`;
-  $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p, p.colores[0].n); if (puedeGirar && ioGiro) ioGiro.observe(t); });
+  $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p); });
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
   $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
   $("#limpiar").hidden = !activos;
@@ -421,7 +371,6 @@ $("#rejilla").addEventListener("click", e => {
 
 function pintarTienda() { pintarChips(); pintarFiltros(); pintarRejilla(); }
 
-let visorFicha = null;
 const sel = { id: null, color: null, talla: null, cant: 1 };
 function abrirFicha(id) {
   const p = CMB.producto(id);
@@ -432,20 +381,11 @@ function abrirFicha(id) {
   vistos = [id, ...vistos.filter(x => x !== id)].slice(0, 8);
   guardarLocal("cumbre.vistos", vistos);
   pintarFicha();
-  const vis = $("#ficha-visor");
-  $("img", vis)?.remove();
-  if (p.foto || !hayWebGL()) {
-    $("#ficha-lienzo").style.display = "none";
-    $(".giro", vis).style.display = "none";
-    vis.insertAdjacentHTML("afterbegin", `<img src="${imagenDe(p, sel.color)}" alt="${esc(p.nombre)}">`);
-  } else {
-    $("#ficha-lienzo").style.display = "";
-    $(".giro", vis).style.display = "";
-    if (!visorFicha) visorFicha = crearVisor($("#ficha-lienzo"));
-    else visorFicha.seguir();
-    visorFicha.poner(p.modelo, CMB.hexDe(p, sel.color), p.forma);
-  }
-  abrirCapa($("#ficha"), { alCerrar: () => { if (visorFicha) visorFicha.detener(); pintarVistos(); } });
+  const im = $("#ficha-img");
+  im.removeAttribute("srcset");
+  im.alt = p.nombre;
+  encolar(im, p, "(max-width: 860px) 100vw, 560px");
+  abrirCapa($("#ficha"), { alCerrar: () => pintarVistos() });
 }
 
 function pintarFicha() {
@@ -547,9 +487,6 @@ $("#ficha-info").addEventListener("click", e => {
     sel.color = c.dataset.color;
     if (!CMB.disponible(p, sel.color, sel.talla)) { const t2 = p.tallas.find(x => CMB.disponible(p, sel.color, x)); if (t2) sel.talla = t2; }
     sel.cant = 1;
-    if (visorFicha && !p.foto) visorFicha.poner(p.modelo, CMB.hexDe(p, sel.color), p.forma);
-    const img = $("#ficha-visor img");
-    if (img) img.src = imagenDe(p, sel.color);
     pintarFicha();
   } else if (t) { sel.talla = t.dataset.talla; sel.cant = 1; pintarFicha(); }
   else if (k) {
@@ -1144,6 +1081,7 @@ function pintarTicketKit() {
   $("#kit-antes").textContent = Q(calc.subtotal);
   $("#kit-total").textContent = Q(calc.neto);
   $("#kit-ahorro").textContent = calc.kit.monto ? `Ahorras ${Q(calc.kit.monto)} con el kit` : "";
+  $("#kit-fotos").innerHTML = its.map(x => `<figure><img alt="${esc(x.p.nombre)}" src="${imagenDe(x.p, null, 400)}" loading="lazy" decoding="async"><figcaption>${esc(x.p.nombre)}<b>${Q(CMB.precioDe(x.p, x.talla))}</b></figcaption></figure>`).join("");
 }
 $("#agregar-kit").addEventListener("click", () => {
   const its = kitItems();
@@ -1159,44 +1097,12 @@ function iniciarLenis() {
   requestAnimationFrame(f);
 }
 
-async function iniciarPortada() {
-  const portada = $("#portada");
-  if (!hayWebGL() || pocaSenal) { portada.classList.add("sin3d"); return; }
-  const its = kitItems();
-  $("#etiquetas").innerHTML = its.map(x => `<div class="etiqueta"><span>${esc(x.p.nombre)}</span><b>${Q(CMB.precioDe(x.p, x.talla))}</b></div>`).join("");
-  try {
-    const { iniciar } = await import("./portada.js");
-    const etapas = $$(".etapa", portada);
-    let actual = 0;
-    iniciar({
-      canvas: $("#lienzo"),
-      seccion: portada,
-      etiquetas: $("#etiquetas"),
-      productos: its.map(x => ({ id: x.id, tipo: x.p.modelo, color: CMB.hexDe(x.p, x.color), forma: x.p.forma })),
-      alProgreso: q => {
-        const e = q < 0.3 ? 0 : q < 0.66 ? 1 : 2;
-        if (e === actual) return;
-        actual = e;
-        portada.dataset.etapa = e;
-        document.body.classList.toggle("en-kit", e === 2);
-        etapas.forEach((el, i) => { el.classList.toggle("activa", i === e); el.setAttribute("aria-hidden", String(i !== e)); });
-      }
-    });
-    requestAnimationFrame(() => requestAnimationFrame(() => $("#lienzo").classList.add("listo")));
-    $("#lienzo").addEventListener("cmb-3d-perdido", () => portada.classList.add("sin3d"));
-  } catch (err) {
-    portada.classList.add("sin3d");
-  }
-}
-
 async function entrada() {
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
-  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 600))]);
+  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 500))]);
   requestAnimationFrame(() => requestAnimationFrame(() => $("#portada").classList.add("entro")));
   iniciarLenis();
-  setTimeout(() => { procesar(); iniciarPortada(); }, reducir ? 0 : 350);
-  setTimeout(() => { listoGiro = true; seguirGiro(); }, 2200);
 }
 
 $("#anio").textContent = new Date().getFullYear();

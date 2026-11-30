@@ -1,5 +1,6 @@
 "use strict";
 window.CMB_DATOS = (() => {
+  const F = id => "https://images.unsplash.com/photo-" + id + "?auto=format&fit=crop&w=900&h=900&q=80";
   const C = {
     negro: { n: "Negro", hex: "#1a1b1e" },
     tiza: { n: "Tiza", hex: "#e6e1d6" },
@@ -11,33 +12,38 @@ window.CMB_DATOS = (() => {
     blanco: { n: "Blanco", hex: "#f2f2ef" },
     marino: { n: "Marino", hex: "#1f2a44" },
     rojo: { n: "Rojo", hex: "#c8322b" },
-    oliva: { n: "Oliva", hex: "#5c6440" }
+    oliva: { n: "Oliva", hex: "#5c6440" },
+    verde: { n: "Verde", hex: "#5d7f68" },
+    azul: { n: "Azul", hex: "#3c6fd1" },
+    arena: { n: "Arena", hex: "#d8c7a8" },
+    naranja: { n: "Naranja", hex: "#e8742a" },
+    coral: { n: "Coral", hex: "#d8574e" }
   };
 
   const categorias = [
-    { id: "running", nombre: "Running", frase: "Kilómetros sin distracciones", modelo: "cinturon" },
-    { id: "gym", nombre: "Gym", frase: "Fuerza que se nota", modelo: "pesa" },
-    { id: "calcetas", nombre: "Calcetas", frase: "Donde empieza cada paso", modelo: "calceta" },
-    { id: "accesorios", nombre: "Accesorios", frase: "Lo que falta en tu maleta", modelo: "botella" }
+    { id: "running", nombre: "Running", frase: "Kilómetros sin distracciones", foto: "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=1100&h=1300&q=80" },
+    { id: "gym", nombre: "Gym", frase: "Fuerza que se nota", foto: "https://images.unsplash.com/photo-1693214674451-2111f7690877?auto=format&fit=crop&w=900&h=700&q=80" },
+    { id: "calcetas", nombre: "Calcetas", frase: "Donde empieza cada paso", foto: "https://images.unsplash.com/photo-1631024724206-6ccc65ab31bd?auto=format&fit=crop&w=900&h=700&q=80" },
+    { id: "accesorios", nombre: "Accesorios", frase: "Lo que falta en tu maleta", foto: "https://images.unsplash.com/photo-1638183130424-873c491cca1b?auto=format&fit=crop&w=900&h=700&q=80" }
   ];
 
   const productos = [
-    { id: "p01", nombre: "Cinturón Pulse", cat: "running", marca: "CUMBRE", precio: 110, modelo: "cinturon", colores: [C.negro, C.rosa, C.gris], tallas: ["S-M", "L-XL"], desc: "Bolsa elástica que no rebota. Cabe un teléfono de 6.7 pulgadas, llaves y un gel. Cierre reflectivo para correr de noche.", nuevo: true, vendidos: 64 },
-    { id: "p02", nombre: "Botella Summit 750 ml", cat: "accesorios", marca: "CUMBRE", precio: 175, modelo: "botella", colores: [C.negro, C.tiza, C.rosa], tallas: ["Única"], desc: "Acero de doble pared: 24 horas fría y 12 caliente. Tapa con asa que no gotea en la maleta.", vendidos: 91 },
-    { id: "p03", nombre: "Lentes Vector", cat: "accesorios", marca: "Multimarca", precio: 180, antes: 220, modelo: "lentes", colores: [C.negro, C.blanco], tallas: ["Única"], desc: "Lente envolvente con protección UV400 y acabado espejo. 27 gramos: te olvidas de que los llevas.", vendidos: 38 },
-    { id: "p04", nombre: "Gorra Trail Air", cat: "running", marca: "CUMBRE", precio: 120, modelo: "gorra", colores: [C.noche, C.lila, C.rosa], tallas: ["Ajustable"], desc: "Tela perforada que seca en minutos. Visera flexible que se guarda doblada sin perder la forma.", vendidos: 27 },
-    { id: "p05", nombre: "Muñequeras Sweat (par)", cat: "running", marca: "Multimarca", precio: 45, modelo: "munequera", colores: [C.negro, C.blanco, C.rosa], tallas: ["Única"], desc: "Algodón grueso con elástico. Detiene el sudor antes de que llegue a tus manos.", vendidos: 55 },
-    { id: "p06", nombre: "Banda Loop", cat: "gym", marca: "CUMBRE", precio: 85, modelo: "banda", colores: [{ n: "Ligera", hex: "#a6cdf5" }, { n: "Media", hex: "#f4a3c4" }, { n: "Fuerte", hex: "#1b2340" }], tallas: ["Única"], desc: "Látex de una sola pieza para glúteos, movilidad y calentamiento. El color indica la resistencia.", vendidos: 120 },
-    { id: "p07", nombre: "Guantes Grip Pro", cat: "gym", marca: "CUMBRE", precio: 125, modelo: "guante", colores: [C.negro, C.gris], tallas: ["S", "M", "L", "XL"], desc: "Palma acolchada con silicona y muñequera de velcro. Agarre firme sin callos.", nuevo: true, vendidos: 73 },
-    { id: "p08", nombre: "Mancuerna hexagonal", cat: "gym", marca: "Multimarca", precio: 120, modelo: "mancuerna", colores: [C.negro], tallas: ["5 lb", "10 lb", "15 lb", "20 lb"], precioTalla: { "10 lb": 165, "15 lb": 210, "20 lb": 255 }, desc: "Cabeza hexagonal que no rueda y mango moleteado. Precio por unidad.", vendidos: 44 },
-    { id: "p09", nombre: "Pesa rusa", cat: "gym", marca: "CUMBRE", precio: 245, modelo: "pesa", colores: [C.negro, C.rosa], tallas: ["8 kg", "12 kg", "16 kg"], precioTalla: { "12 kg": 325, "16 kg": 410 }, desc: "Hierro fundido con base plana y asa amplia para swings a dos manos.", vendidos: 31 },
-    { id: "p10", nombre: "Cuerda Speed", cat: "gym", marca: "CUMBRE", precio: 95, modelo: "cuerda", colores: [C.negro, C.rosa], tallas: ["Única"], desc: "Cable de acero recubierto y rodamientos en los mangos. Se ajusta a tu altura en un minuto.", vendidos: 48 },
-    { id: "p11", nombre: "Rodillo Recovery", cat: "gym", marca: "Multimarca", precio: 160, antes: 190, modelo: "rodillo", colores: [C.negro, C.lila, C.cielo], tallas: ["Única"], desc: "Espuma firme con relieve para soltar piernas y espalda después de entrenar.", vendidos: 36 },
-    { id: "p12", nombre: "Shaker 600 ml", cat: "accesorios", marca: "CUMBRE", precio: 60, modelo: "shaker", colores: [C.negro, C.tiza, C.rosa], tallas: ["Única"], desc: "Mezcla sin grumos con su esfera de acero. Tapa de rosca que no se abre en la maleta.", vendidos: 82 },
-    { id: "p13", nombre: "Calcetas WRELS Performance", cat: "calcetas", marca: "WRELS", precio: 95, modelo: "calceta", forma: "larga", colores: [C.negro, C.blanco, C.marino], tallas: ["S", "M", "L"], desc: "Compresión ligera en el arco y talón reforzado. Para entrenamiento y running de distancia.", vendidos: 140 },
-    { id: "p14", nombre: "Calcetas Comfort (3 pares)", cat: "calcetas", marca: "Multimarca", precio: 165, modelo: "calceta", forma: "tobillera", colores: [C.blanco, C.negro, C.gris], tallas: ["S", "M", "L"], desc: "Tobilleras con malla respirable en el empeine. Tres pares del mismo color.", nuevo: true, vendidos: 77 },
-    { id: "p15", nombre: "Calcetas Training", cat: "calcetas", marca: "Multimarca", precio: 70, modelo: "calceta", forma: "media", colores: [C.gris, C.negro, C.rojo], tallas: ["S", "M", "L"], desc: "Algodón peinado con planta acolchada. Para el gimnasio y el día a día.", vendidos: 66 },
-    { id: "p16", nombre: "Toalla Dry", cat: "accesorios", marca: "CUMBRE", precio: 90, modelo: "toalla", colores: [C.gris, C.rosa, C.cielo], tallas: ["Única"], desc: "Microfibra que absorbe el triple de su peso y seca en una hora. Viene con su bolsa.", vendidos: 40 }
+    { id: "p01", nombre: "Cinturón Pulse", cat: "running", marca: "CUMBRE", precio: 110, foto: F("1562728549-cc469ddf0965"), colores: [C.azul, C.negro, C.rosa], tallas: ["S-M", "L-XL"], desc: "Bolsa a la cintura que no rebota. Cabe un teléfono de 6.7 pulgadas, llaves y un gel.", nuevo: true, vendidos: 64 },
+    { id: "p02", nombre: "Botella Summit 750 ml", cat: "accesorios", marca: "CUMBRE", precio: 175, foto: F("1602143407151-7111542de6e8"), colores: [C.verde, C.negro, C.rosa], tallas: ["Única"], desc: "Acero de doble pared: 24 horas fría y 12 caliente. Tapa de rosca que no gotea en la maleta.", vendidos: 91 },
+    { id: "p03", nombre: "Lentes Vector", cat: "accesorios", marca: "Multimarca", precio: 180, antes: 220, foto: F("1708799366365-a24608103bed"), colores: [C.negro, C.blanco], tallas: ["Única"], desc: "Lente envolvente con protección UV400. 27 gramos: te olvidas de que los llevas.", vendidos: 38 },
+    { id: "p04", nombre: "Gorra Trail Air", cat: "running", marca: "CUMBRE", precio: 120, foto: F("1521369909029-2afed882baee"), colores: [C.gris, C.noche, C.rosa], tallas: ["Ajustable"], desc: "Algodón lavado que seca rápido. Visera curva y correa para ajustarla a tu medida.", vendidos: 27 },
+    { id: "p05", nombre: "Colchoneta Flex", cat: "gym", marca: "Multimarca", precio: 210, foto: F("1763004871583-4183d64096b1"), colores: [C.coral, C.oliva, C.noche], tallas: ["Única"], desc: "6 mm de grosor y superficie que no resbala. Se enrolla y viene con correa para cargarla.", vendidos: 55 },
+    { id: "p06", nombre: "Banda Loop", cat: "gym", marca: "CUMBRE", precio: 85, foto: F("1552226351-1ac7863af926"), colores: [{ n: "Media", hex: "#d9473f" }, { n: "Ligera", hex: "#a6cdf5" }, { n: "Fuerte", hex: "#1b2340" }], tallas: ["Única"], desc: "Banda de tela para glúteos, movilidad y calentamiento. El color indica la resistencia.", vendidos: 120 },
+    { id: "p07", nombre: "Guantes Grip Pro", cat: "gym", marca: "CUMBRE", precio: 125, foto: F("1557127972-1c446ea89ea5"), colores: [C.negro, C.gris], tallas: ["S", "M", "L", "XL"], desc: "Palma acolchada y muñequera de velcro. Agarre firme sin callos.", nuevo: true, vendidos: 73 },
+    { id: "p08", nombre: "Mancuerna hexagonal", cat: "gym", marca: "Multimarca", precio: 120, foto: F("1638536532686-d610adfc8e5c"), colores: [C.negro], tallas: ["5 lb", "10 lb", "15 lb", "20 lb"], precioTalla: { "10 lb": 165, "15 lb": 210, "20 lb": 255 }, desc: "Cabeza hexagonal que no rueda y mango moleteado. Precio por unidad.", vendidos: 44 },
+    { id: "p09", nombre: "Pesa rusa", cat: "gym", marca: "CUMBRE", precio: 245, foto: F("1710814824560-943273e8577e"), colores: [C.naranja, C.negro], tallas: ["8 kg", "12 kg", "16 kg"], precioTalla: { "12 kg": 325, "16 kg": 410 }, desc: "Hierro fundido con base plana y asa amplia para swings a dos manos.", vendidos: 31 },
+    { id: "p10", nombre: "Cuerda Speed", cat: "gym", marca: "CUMBRE", precio: 95, foto: F("1516876345887-6dd74f80787a"), colores: [C.naranja, C.negro], tallas: ["Única"], desc: "Cable recubierto y mangos ligeros. Se ajusta a tu altura en un minuto.", vendidos: 48 },
+    { id: "p11", nombre: "Rodillo Recovery", cat: "gym", marca: "Multimarca", precio: 160, antes: 190, foto: F("1591741535585-9c4f52b3f13f"), colores: [C.gris, C.negro, C.lila], tallas: ["Única"], desc: "Espuma firme con relieve para soltar piernas y espalda después de entrenar.", vendidos: 36 },
+    { id: "p12", nombre: "Shaker 600 ml", cat: "accesorios", marca: "CUMBRE", precio: 60, foto: F("1642539088032-41a1fb000bc5"), colores: [C.rosa, C.negro, C.tiza], tallas: ["Única"], desc: "Mezcla sin grumos. Tapa de rosca que no se abre en la maleta.", vendidos: 82 },
+    { id: "p13", nombre: "Calcetas WRELS Performance", cat: "calcetas", marca: "WRELS", precio: 95, foto: F("1639753249870-ca3b0c380fd3"), colores: [C.negro, C.blanco, C.marino], tallas: ["S", "M", "L"], desc: "Compresión ligera en el arco y talón reforzado. Para entrenamiento y running de distancia.", vendidos: 140 },
+    { id: "p14", nombre: "Calcetas Comfort (3 pares)", cat: "calcetas", marca: "Multimarca", precio: 165, foto: F("1597843797221-e34b4a320b97"), colores: [C.arena, C.blanco, C.gris], tallas: ["S", "M", "L"], desc: "Media caña con malla respirable en el empeine. Tres pares del mismo color.", nuevo: true, vendidos: 77 },
+    { id: "p15", nombre: "Calcetas Training", cat: "calcetas", marca: "Multimarca", precio: 70, foto: F("1765140916290-ba96c6edf83a"), colores: [C.blanco, C.negro, C.gris], tallas: ["S", "M", "L"], desc: "Algodón peinado con planta acolchada. Para el gimnasio y el día a día.", vendidos: 66 },
+    { id: "p16", nombre: "Toalla Dry", cat: "accesorios", marca: "CUMBRE", precio: 90, foto: F("1662386392771-07d5109da175"), colores: [C.blanco, C.gris, C.rosa], tallas: ["Única"], desc: "Algodón suave que seca rápido. Tamaño de gimnasio, cabe en cualquier maleta.", vendidos: 40 }
   ];
 
   const tallasGuia = [
@@ -46,7 +52,7 @@ window.CMB_DATOS = (() => {
     ["Cinturón", "S-M", "65 a 85 cm"], ["Cinturón", "L-XL", "85 a 110 cm"]
   ];
 
-  const kit = [{ id: "p02", color: "Rosa" }, { id: "p07", color: "Negro", talla: "M" }, { id: "p13", color: "Blanco", talla: "M" }, { id: "p01", color: "Negro", talla: "S-M" }, { id: "p03", color: "Blanco" }, { id: "p06", color: "Media" }];
+  const kit = [{ id: "p02", color: "Verde" }, { id: "p07", color: "Negro", talla: "M" }, { id: "p13", color: "Negro", talla: "M" }, { id: "p01", color: "Azul", talla: "S-M" }, { id: "p03", color: "Negro" }, { id: "p06", color: "Media" }];
 
   const ajustes = {
     tienda: "CUMBRE",
@@ -84,5 +90,7 @@ window.CMB_DATOS = (() => {
     { id: "vencido", n: "Apartado vencido", corto: "Vencido" }
   ];
 
-  return { colores: C, categorias, productos, tallasGuia, kit, ajustes, cupones, estados };
+  const portada = "https://images.unsplash.com/photo-1538805060514-97d9cc17730c";
+
+  return { portada, colores: C, categorias, productos, tallasGuia, kit, ajustes, cupones, estados };
 })();

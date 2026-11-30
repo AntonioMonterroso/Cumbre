@@ -1,7 +1,7 @@
 "use strict";
 window.CMB = (() => {
   const D = window.CMB_DATOS;
-  const LLAVE = "cumbre.demo.v1";
+  const LLAVE = "cumbre.demo.v2";
   const canal = "BroadcastChannel" in window ? new BroadcastChannel("cumbre-demo") : null;
   const oyentes = new Set();
   let S = null;
