@@ -1216,11 +1216,63 @@ function revelarFijos() {
   registrarCapas();
 }
 
+function letrasTitulo() {
+  const h1 = $(".portada h1");
+  if (!h1 || reducir || h1.dataset.letras) return;
+  h1.dataset.letras = "1";
+  h1.setAttribute("aria-label", $$(".linea", h1).map(l => l.textContent.trim()).join(" "));
+  let n = 0;
+  const partir = cont => {
+    [...cont.childNodes].forEach(nodo => {
+      if (nodo.nodeType === 1) { partir(nodo); return; }
+      if (nodo.nodeType !== 3) return;
+      const frag = document.createDocumentFragment();
+      nodo.textContent.split(/(\s+)/).forEach(t => {
+        if (!t) return;
+        if (/^\s+$/.test(t)) { frag.append(document.createTextNode(" ")); return; }
+        const pal = document.createElement("span");
+        pal.className = "pal-h";
+        [...t].forEach(ch => { const l = document.createElement("span"); l.className = "letra"; l.style.setProperty("--i", n++); l.textContent = ch; pal.append(l); });
+        frag.append(pal);
+      });
+      nodo.replaceWith(frag);
+    });
+  };
+  $$(".linea > span", h1).forEach(sp => { sp.setAttribute("aria-hidden", "true"); partir(sp); });
+  $("#portada").style.setProperty("--fin", (450 + n * 28 + 120) + "ms");
+}
+
+function contarNumeros() {
+  if (reducir || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const el = en.target;
+    const m = el.textContent.match(/^(\D*)(\d[\d,]*)(.*)$/);
+    if (!m) return;
+    const fin = Number(m[2].replace(/,/g, ""));
+    const t0 = performance.now(), dur = 1500;
+    const paso = now => {
+      const k = Math.min(1, (now - t0) / dur);
+      const v = Math.round(fin * (1 - Math.pow(1 - k, 4)));
+      el.textContent = m[1] + v.toLocaleString("en-US") + m[3];
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    el.textContent = m[1] + "0" + m[3];
+    requestAnimationFrame(paso);
+  }), { threshold: 0.6 });
+  $$(".marcador strong").forEach(el => io.observe(el));
+}
+
 async function entrada() {
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 500))]);
-  requestAnimationFrame(() => requestAnimationFrame(() => $("#portada").classList.add("entro")));
+  letrasTitulo();
+  const activar = () => { $("#portada").classList.add("entro"); document.body.classList.add("listo"); };
+  requestAnimationFrame(() => requestAnimationFrame(activar));
+  setTimeout(activar, 450);
+  contarNumeros();
   iniciarLenis();
   revelarFijos();
 }
