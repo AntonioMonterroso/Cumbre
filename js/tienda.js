@@ -65,15 +65,105 @@ const ioRevelar = !reducir && "IntersectionObserver" in window ? new Intersectio
   en.target.classList.add("visto");
   ioRevelar.unobserve(en.target);
 }), { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
-function revelar(els, paso = 70, cada = 4) {
+function revelar(els, paso = 70, cada = 4, clase = "revelar") {
   if (!ioRevelar) return;
   [...els].forEach((el, i) => {
     if (el.classList.contains("visto")) return;
-    el.classList.add("revelar");
+    el.classList.add(clase);
     el.style.setProperty("--d", (i % cada) * paso + "ms");
     ioRevelar.observe(el);
   });
 }
+
+function palabras(el) {
+  if (!ioRevelar || !el || el.dataset.palabras) return;
+  el.dataset.palabras = "1";
+  let n = 0;
+  const envolver = nodo => { const a = document.createElement("span"); a.className = "pal"; const b = document.createElement("span"); b.style.setProperty("--i", n++); a.append(b); b.append(nodo); return a; };
+  [...el.childNodes].forEach(nodo => {
+    if (nodo.nodeType === 3) {
+      const partes = nodo.textContent.split(/(\s+)/);
+      const frag = document.createDocumentFragment();
+      partes.forEach(t => { if (!t) return; if (/^\s+$/.test(t)) frag.append(document.createTextNode(" ")); else frag.append(envolver(document.createTextNode(t))); });
+      nodo.replaceWith(frag);
+    } else if (nodo.nodeType === 1) {
+      const sitio = document.createElement("span");
+      nodo.replaceWith(sitio);
+      sitio.replaceWith(envolver(nodo));
+    }
+  });
+  el.classList.add("palabras");
+  ioRevelar.observe(el);
+}
+
+const finoPuntero = matchMedia("(hover: hover) and (pointer: fine)").matches;
+function magnetizar(els) {
+  if (reducir || !finoPuntero) return;
+  els.forEach(b => {
+    if (b.dataset.magnetico) return;
+    b.dataset.magnetico = "1";
+    b.classList.add("magnetico");
+    b.addEventListener("pointermove", e => {
+      const r = b.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      b.classList.add("siguiendo");
+      b.style.translate = `${(x * 12).toFixed(1)}px ${(y * 10).toFixed(1)}px`;
+    });
+    b.addEventListener("pointerleave", () => { b.classList.remove("siguiendo"); b.style.translate = "0 0"; });
+  });
+}
+function inclinar(raiz) {
+  if (reducir || !finoPuntero) return;
+  raiz.addEventListener("pointermove", e => {
+    const f = e.target.closest(".tarjeta-foto");
+    if (!f) return;
+    const r = f.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    f.classList.add("inclinando");
+    f.style.setProperty("--ry", ((x - 0.5) * 9).toFixed(2) + "deg");
+    f.style.setProperty("--rx", (-(y - 0.5) * 7).toFixed(2) + "deg");
+    f.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+    f.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+  });
+  raiz.addEventListener("pointerout", e => {
+    const f = e.target.closest(".tarjeta-foto");
+    if (!f || f.contains(e.relatedTarget)) return;
+    f.classList.remove("inclinando");
+    f.style.setProperty("--rx", "0deg");
+    f.style.setProperty("--ry", "0deg");
+  });
+}
+
+const capasMov = { lista: [], raf: 0 };
+function registrarCapas() {
+  if (reducir) return;
+  capasMov.lista = [
+    ...$$(".portada-foto img").map(el => ({ el, f: 0.12, prop: "py" })),
+    ...$$("#lista-categorias .cat img").map(el => ({ el, f: 0.04, prop: "py" })),
+    ...$$("[data-franja]").map(el => ({ el, f: Number(el.dataset.franja), prop: "franja" }))
+  ];
+  moverCapas();
+}
+function moverCapas() {
+  if (capasMov.raf) return;
+  capasMov.raf = requestAnimationFrame(() => {
+    capasMov.raf = 0;
+    const ih = innerHeight;
+    for (const c of capasMov.lista) {
+      const r = c.el.parentElement.getBoundingClientRect();
+      if (r.bottom < -100 || r.top > ih + 100) continue;
+      const centro = r.top + r.height / 2 - ih / 2;
+      if (c.prop === "py") c.el.style.setProperty("--py", (-centro * c.f).toFixed(1) + "px");
+      else {
+        const avance = (ih - r.top) / (ih + r.height);
+        const ancho = c.el.scrollWidth - c.el.parentElement.clientWidth;
+        const x = c.f < 0 ? -avance * ancho * 0.55 : -ancho * 0.55 + avance * ancho * 0.55;
+        c.el.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      }
+    }
+  });
+}
+if (!reducir) { addEventListener("scroll", moverCapas, { passive: true }); addEventListener("resize", moverCapas); }
 
 function aviso(texto, { img, accion, fn, tipo, ms = 3600 } = {}) {
   const el = document.createElement("div");
@@ -194,7 +284,7 @@ function pintarCategorias() {
     const n = CMB.productos.filter(p => p.activo && p.cat === c.id).length;
     return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" src="${esc(c.foto || "")}" loading="lazy" decoding="async"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
   }).join("");
-  revelar($$("#lista-categorias .cat"), 90, 4);
+  revelar($$("#lista-categorias .cat"), 110, 4, "cortina");
   $("#lista-categorias").onclick = e => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
@@ -327,7 +417,7 @@ function pintarRejilla() {
   const rej = $("#rejilla");
   rej.innerHTML = r.length ? r.map(tarjeta).join("") : `<div class="vacio-lista" style="grid-column:1/-1"><p><b>No encontramos nada con esos filtros.</b></p><button class="btn claro chico" id="limpiar-vacio">Quitar filtros</button></div>`;
   $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p); });
-  revelar($$(".tarjeta", rej), 60, matchMedia("(max-width: 640px)").matches ? 2 : 4);
+  revelar($$(".tarjeta", rej), 70, matchMedia("(max-width: 640px)").matches ? 2 : 4, "cortina");
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
   $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
   $("#limpiar").hidden = !activos;
@@ -1115,10 +1205,15 @@ function iniciarLenis() {
 }
 
 function revelarFijos() {
-  revelar($$("main .cabeza"), 0, 1);
-  revelar($$(".marcador li"), 80, 4);
-  revelar($$(".kit-armado > *, .paso-kit, .barra-kit"), 80, 4);
-  revelar($$(".forma-consulta, .pie-arriba > div"), 90, 3);
+  $$("main .cabeza h2").forEach(palabras);
+  revelar($$("main .cabeza .antetitulo, main .cabeza p"), 120, 2);
+  revelar($$(".marcador li"), 90, 4);
+  revelar($$(".kit-fotos figure"), 70, 3, "cortina");
+  revelar($$(".ticket-kit, .paso-kit, .barra-kit"), 90, 4);
+  revelar($$(".forma-consulta, .pie-arriba > div"), 110, 3);
+  magnetizar($$(".portada .btn, .ticket-kit .btn, .barra-kit .btn, .forma-consulta .btn"));
+  inclinar($("#rejilla"));
+  registrarCapas();
 }
 
 async function entrada() {
