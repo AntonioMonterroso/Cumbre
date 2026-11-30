@@ -60,6 +60,21 @@ if (!reducir) {
   }
 }
 
+const ioRevelar = !reducir && "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(en => {
+  if (!en.isIntersecting) return;
+  en.target.classList.add("visto");
+  ioRevelar.unobserve(en.target);
+}), { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
+function revelar(els, paso = 70, cada = 4) {
+  if (!ioRevelar) return;
+  [...els].forEach((el, i) => {
+    if (el.classList.contains("visto")) return;
+    el.classList.add("revelar");
+    el.style.setProperty("--d", (i % cada) * paso + "ms");
+    ioRevelar.observe(el);
+  });
+}
+
 function aviso(texto, { img, accion, fn, tipo, ms = 3600 } = {}) {
   const el = document.createElement("div");
   el.className = "aviso" + (tipo ? " " + tipo : "");
@@ -179,6 +194,7 @@ function pintarCategorias() {
     const n = CMB.productos.filter(p => p.activo && p.cat === c.id).length;
     return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" src="${esc(c.foto || "")}" loading="lazy" decoding="async"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
   }).join("");
+  revelar($$("#lista-categorias .cat"), 90, 4);
   $("#lista-categorias").onclick = e => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
@@ -311,6 +327,7 @@ function pintarRejilla() {
   const rej = $("#rejilla");
   rej.innerHTML = r.length ? r.map(tarjeta).join("") : `<div class="vacio-lista" style="grid-column:1/-1"><p><b>No encontramos nada con esos filtros.</b></p><button class="btn claro chico" id="limpiar-vacio">Quitar filtros</button></div>`;
   $$(".tarjeta", rej).forEach(t => { const p = CMB.producto(t.dataset.id); encolar($("img", t), p); });
+  revelar($$(".tarjeta", rej), 60, matchMedia("(max-width: 640px)").matches ? 2 : 4);
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
   $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
   $("#limpiar").hidden = !activos;
@@ -1097,12 +1114,20 @@ function iniciarLenis() {
   requestAnimationFrame(f);
 }
 
+function revelarFijos() {
+  revelar($$("main .cabeza"), 0, 1);
+  revelar($$(".marcador li"), 80, 4);
+  revelar($$(".kit-armado > *, .paso-kit, .barra-kit"), 80, 4);
+  revelar($$(".forma-consulta, .pie-arriba > div"), 90, 3);
+}
+
 async function entrada() {
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 500))]);
   requestAnimationFrame(() => requestAnimationFrame(() => $("#portada").classList.add("entro")));
   iniciarLenis();
+  revelarFijos();
 }
 
 $("#anio").textContent = new Date().getFullYear();
