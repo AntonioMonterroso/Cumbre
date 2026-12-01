@@ -984,3 +984,9 @@ a.calif { text-decoration: none; }
 @media (max-width: 360px) { .barra .marca span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .barra .acciones { gap: 0; } }
 
 .capa-foto img, .tarjeta-foto img, #ficha-img { image-rendering: auto; backface-visibility: hidden; }
+
+.portada-foto::after { content: ""; position: absolute; inset: -1px; z-index: 1; pointer-events: none; background: linear-gradient(90deg, var(--carbon) 0%, rgba(10, 15, 31, 0.86) 6%, rgba(10, 15, 31, 0.5) 16%, rgba(10, 15, 31, 0.18) 28%, rgba(10, 15, 31, 0) 42%), linear-gradient(0deg, rgba(10, 15, 31, 0.55) 0%, rgba(10, 15, 31, 0) 22%); }
+@media (max-width: 1099px), (max-aspect-ratio: 1/1) {
+  .portada-foto::after { background: linear-gradient(0deg, var(--carbon) 0%, rgba(10, 15, 31, 0.88) 8%, rgba(10, 15, 31, 0.5) 20%, rgba(10, 15, 31, 0.16) 34%, rgba(10, 15, 31, 0) 48%), linear-gradient(180deg, rgba(10, 15, 31, 0.45) 0%, rgba(10, 15, 31, 0) 18%); }
+  .portada-texto { position: relative; z-index: 2; margin-top: -40px; }
+}
