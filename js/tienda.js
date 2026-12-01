@@ -1287,7 +1287,7 @@ function pintarQRs(raiz) {
 function htmlOtroCel(p, abierto) {
   const s = CMB.seguimiento(p);
   const url = enlacePedido(p);
-  return `<details class="otro-cel" ${abierto ? "open" : ""}><summary>${ico("qr")} <span>Síguelo desde otro celular</span></summary><div class="otro-cel-in"><div class="qr" data-qr="${esc(url)}"></div><div class="otro-cel-txt"><span>Código de seguimiento</span><b class="num">${s}</b><div class="fila-botones"><button class="btn claro chico" type="button" data-copiar="${s}">Copiar</button><button class="btn claro chico" type="button" data-copiar-enlace="${esc(url)}">Copiar enlace</button></div><small>Escanéalo con la cámara de otro teléfono o escribe el código en «Mis pedidos».</small></div></div></details>`;
+  return `<details class="otro-cel" ${abierto ? "open" : ""}><summary>${ico("qr")} <span>Código QR de tu pedido</span></summary><div class="otro-cel-in"><div class="qr" data-qr="${esc(url)}"></div><div class="otro-cel-txt"><span>Código de seguimiento</span><b class="num">${s}</b><div class="fila-botones"><button class="btn claro chico" type="button" data-copiar="${s}">Copiar</button><button class="btn claro chico" type="button" data-copiar-enlace="${esc(url)}">Copiar enlace</button></div><small>Escanéalo con la cámara de otro teléfono o escribe el código en «Mis pedidos».</small></div></div></details>`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar-enlace]");
