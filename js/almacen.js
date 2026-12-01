@@ -91,7 +91,12 @@ window.CMB = (() => {
       const orden = metodo === "contra" ? ["recibido", "preparando", "enviado", "entregado"] : ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
       const eventos = [];
       const hasta = estado === "cancelado" ? 1 : orden.indexOf(estado);
-      for (let k = 0; k <= hasta; k++) eventos.push({ e: orden[k], t: t + k * (3 + r() * 9) * 36e5, quien: k < 2 ? "Cliente" : "CUMBRE" });
+      let cur = t;
+      for (let k = 0; k <= hasta; k++) {
+        const paso = (3 + r() * 9) * 36e5 * (orden[k] === "entregado" ? 2.5 : 1);
+        if (k) cur += paso;
+        eventos.push({ e: orden[k], t: cur, quien: k < 2 ? "Cliente" : "CUMBRE" });
+      }
       if (estado === "cancelado") eventos.push({ e: "cancelado", t: t + 30 * 36e5, quien: "CUMBRE", nota: "El cliente pidió cancelar" });
       const fecha = new Date(t + 2 * 36e5).toLocaleDateString("es-GT");
       const ref = String(70000000 + Math.floor(r() * 9999999));
@@ -114,6 +119,27 @@ window.CMB = (() => {
       }
     }
     return lista;
+  }
+
+  function ordenarEventos(p) {
+    const ev = p.eventos || [];
+    let cambio = false;
+    for (let k = 1; k < ev.length; k++) {
+      if (ev[k].t <= ev[k - 1].t) {
+        const extra = ev[k].e === "entregado" ? 20 : ev[k].e === "cancelado" ? 6 : 4 + (k % 3) * 2;
+        ev[k].t = ev[k - 1].t + extra * 36e5;
+        cambio = true;
+      }
+    }
+    const limite = ahora();
+    if (ev.length > 1 && ev[ev.length - 1].t > limite) {
+      const ini = ev[0].t;
+      const largo = ev[ev.length - 1].t - ini;
+      const cabe = Math.max(ev.length * 6e4, limite - ini);
+      if (largo > 0) for (let k = 1; k < ev.length; k++) ev[k].t = ini + Math.round((ev[k].t - ini) * cabe / largo);
+      cambio = true;
+    }
+    return cambio;
   }
 
   function sembrar() {
@@ -150,7 +176,10 @@ window.CMB = (() => {
   function cargar() {
     S = leer() || sembrar();
     if (!S.resenas) S.resenas = [];
-    for (const p of S.pedidos) if (!p.clave) p.clave = claveNueva();
+    for (const p of S.pedidos) {
+      if (!p.clave) p.clave = claveNueva();
+      if (p.demo) ordenarEventos(p);
+    }
     S.ajustes = { ...copia(D.ajustes), ...S.ajustes };
     vencer();
     escribir(false);
