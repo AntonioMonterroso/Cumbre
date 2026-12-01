@@ -214,7 +214,7 @@ document.addEventListener("click", e => {
 function irA(destino) {
   const el = typeof destino === "string" ? $(destino) : destino;
   if (!el) return;
-  const y = el.getBoundingClientRect().top + scrollY - 64;
+  const y = el.getBoundingClientRect().top + scrollY - 84;
   if (lenis) lenis.scrollTo(y, { duration: 1.1 }); else scrollTo({ top: y, behavior: reducir ? "auto" : "smooth" });
 }
 document.addEventListener("click", e => {
@@ -791,7 +791,7 @@ $("#carrito").addEventListener("keydown", e => { if (e.target.id === "cupon-carr
 
 function pintarKit() {
   const cats = new Set(carrito.map(x => (CMB.producto(x.id) || {}).cat));
-  $("#pasos-kit").innerHTML = CMB.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="check">${ico("check", 'style="width:16px;height:16px"')}</span><span class="num" style="color:var(--rosa);font-weight:800">0${i + 1}</span><b>${esc(c.nombre)}</b><span>${cats.has(c.id) ? "Ya está en tu carrito" : esc(c.frase)}</span></div>`).join("");
+  $("#pasos-kit").innerHTML = CMB.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="paso-num num">0${i + 1}</span><span class="check" aria-label="${cats.has(c.id) ? "Listo" : "Falta"}">${ico("check", 'style="width:16px;height:16px"')}</span><span class="paso-txt"><b>${esc(c.nombre)}</b><small>${cats.has(c.id) ? "Ya está en tu carrito" : esc(c.frase)}</small></span></div>`).join("");
   const calc = CMB.calcular(carrito, null, "");
   const k = calc.kit;
   $("#kit-pct-t").textContent = CMB.ajustes.kitPct + " %";
@@ -1252,6 +1252,7 @@ CMB.on(info => {
     aviso(`Tu pedido ${info.codigo}: ${CMB.estadoN(info.estado).toLowerCase()}.`);
   }
   if (info.tipo === "resena") { pintarRejilla(); if ($("#ficha").classList.contains("abierto")) pintarFicha(); }
+  if (info.tipo === "ajustes" || info.tipo === "todo") iniciarOferta();
   if (info.tipo === "producto" || info.tipo === "stock" || info.tipo === "ajustes" || info.tipo === "todo") {
     pintarCategorias();
     pintarTienda();
@@ -1343,6 +1344,16 @@ function letrasTitulo() {
 }
 
 const PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
+function cargarFotosPortada() {
+  $$(".capa-foto img[data-src]").forEach(im => { im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.removeAttribute("data-src"); im.removeAttribute("data-srcset"); });
+}
+function cambiarFoto(i) {
+  const fotos = $$(".capa-foto img");
+  if (fotos.length < 2) return;
+  const n = fotos[i % fotos.length];
+  if (!n.complete || !n.naturalWidth) return;
+  fotos.forEach(f => f.classList.toggle("activa", f === n));
+}
 function rotarPalabra() {
   const rot = $(".rotador");
   if (!rot || reducir) return;
@@ -1357,6 +1368,7 @@ function rotarPalabra() {
     vieja.classList.add("sale");
     vieja.classList.remove("actual");
     nueva.classList.add("actual");
+    cambiarFoto(i);
     setTimeout(() => vieja.classList.remove("sale"), 600);
   }, 2800);
 }
@@ -1378,6 +1390,61 @@ function profundidad() {
       pedir();
     });
   }
+}
+
+function pintarDestacados() {
+  const top = CMB.productos.filter(p => p.activo && CMB.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
+  $("#destacados").innerHTML = top.map(p => `<button type="button" class="destacado" data-dest="${p.id}"><img alt="" src="${imagenDe(p, null, 160)}" loading="lazy" decoding="async"><span><b>${esc(p.nombre)}</b><i>${Q(p.precio)}</i></span></button>`).join("");
+}
+$("#destacados").addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (b) abrirFicha(b.dataset.dest); });
+
+let relojOferta = 0;
+function iniciarOferta() {
+  const o = CMB.ajustes.oferta || {};
+  const caja = $("#oferta");
+  clearInterval(relojOferta);
+  const fin = o.hasta ? new Date(o.hasta).getTime() : 0;
+  if (!o.activo || !fin || fin <= Date.now()) { caja.hidden = true; return; }
+  caja.hidden = false;
+  $("#oferta-texto").textContent = o.texto || "Oferta";
+  const dos = n => String(n).padStart(2, "0");
+  const pintar = () => {
+    const ms = fin - Date.now();
+    if (ms <= 0) { caja.hidden = true; clearInterval(relojOferta); return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), sg = Math.floor(ms % 6e4 / 1e3);
+    $("#oferta-falta").textContent = (d ? d + " d " : "") + dos(h) + " h " + dos(m) + " m " + dos(sg) + " s";
+  };
+  pintar();
+  relojOferta = setInterval(pintar, 1000);
+}
+
+function barraViva() {
+  const barra = $(".barra");
+  let raf = 0;
+  const revisar = () => { raf = 0; barra.classList.toggle("chica", scrollY > 40); };
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(revisar); }, { passive: true });
+  revisar();
+  const nav = $(".nav");
+  const marca = $(".nav-marca");
+  const enlaces = $$(".nav a");
+  const mover = a => {
+    enlaces.forEach(x => { if (x === a) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); });
+    if (!a) { marca.classList.remove("si"); return; }
+    const rn = nav.getBoundingClientRect(), ra = a.getBoundingClientRect();
+    marca.style.width = ra.width + "px";
+    marca.style.translate = (ra.left - rn.left) + "px 0";
+    marca.classList.add("si");
+  };
+  if (!("IntersectionObserver" in window)) return;
+  const vistos = new Map();
+  const io = new IntersectionObserver(es => {
+    es.forEach(en => vistos.set(en.target.id, en.isIntersecting ? en.intersectionRatio : 0));
+    let mejor = null, max = 0;
+    vistos.forEach((v, id) => { if (v > max) { max = v; mejor = id; } });
+    mover(max > 0 ? enlaces.find(a => a.getAttribute("href") === "#" + mejor) : null);
+  }, { threshold: [0, 0.15, 0.35, 0.6], rootMargin: "-20% 0px -40% 0px" });
+  ["tienda", "categorias", "kit", "consulta"].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+  addEventListener("resize", () => mover(enlaces.find(a => a.hasAttribute("aria-current"))));
 }
 
 function contarNumeros() {
@@ -1413,6 +1480,10 @@ async function entrada() {
   contarNumeros();
   profundidad();
   setTimeout(rotarPalabra, reducir ? 0 : 2600);
+  setTimeout(cargarFotosPortada, reducir ? 0 : 1800);
+  pintarDestacados();
+  iniciarOferta();
+  barraViva();
   iniciarLenis();
   revelarFijos();
 }

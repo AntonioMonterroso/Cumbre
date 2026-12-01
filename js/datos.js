@@ -63,6 +63,7 @@ window.CMB_DATOS = (() => {
     kitPct: 10,
     kitMin: 3,
     apartadoHoras: 48,
+    oferta: { activo: true, texto: "Kit −10 % y envío gratis desde Q 400", hasta: (f => new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16))(new Date(Date.now() + (2 * 24 + 6) * 36e5)) },
     metaMes: 15000,
     contra: { activo: true, zonas: ["capital", "depto"], recargo: 10 },
     zonas: [

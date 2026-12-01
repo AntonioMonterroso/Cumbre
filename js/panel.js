@@ -896,6 +896,11 @@ VISTAS.ajustes = el => {
           <div class="campo"><label for="a-horas">Horas de apartado</label><input class="entrada-texto" id="a-horas" inputmode="numeric" value="${a.apartadoHoras}"></div>
           <div class="campo"><label for="a-meta">Meta de ventas del mes (Q)</label><input class="entrada-texto" id="a-meta" inputmode="decimal" value="${a.metaMes || 0}"></div>
         </div></section>
+        <section class="tarjeta-p"><h2>Oferta en la portada</h2><div class="rejilla-aj">
+          <label class="casilla"><input type="checkbox" id="a-of-act" ${a.oferta && a.oferta.activo ? "checked" : ""}> Mostrar la cuenta regresiva</label>
+          <div class="campo"><label for="a-of-txt">Texto</label><input class="entrada-texto" id="a-of-txt" maxlength="60" value="${esc((a.oferta && a.oferta.texto) || "")}"></div>
+          <div class="campo"><label for="a-of-fin">Termina</label><input class="entrada-texto" id="a-of-fin" type="datetime-local" value="${esc((a.oferta && a.oferta.hasta) || "")}"></div>
+        </div></section>
         <section class="tarjeta-p"><h2>Contra entrega</h2><div class="rejilla-aj">
           <label class="casilla"><input type="checkbox" id="a-contra" ${a.contra && a.contra.activo ? "checked" : ""}> Ofrecer pago contra entrega</label>
           <div class="campo"><label for="a-recargo">Recargo (Q)</label><input class="entrada-texto" id="a-recargo" inputmode="decimal" value="${(a.contra && a.contra.recargo) || 0}"></div>
@@ -933,6 +938,7 @@ VISTAS.ajustes = el => {
     a.kitPct = Math.min(50, Math.max(0, Math.round(n("a-kitpct") || 0)));
     a.kitMin = Math.min(4, Math.max(2, Math.round(n("a-kitmin") || 3)));
     a.apartadoHoras = Math.min(168, Math.max(1, Math.round(n("a-horas") || 48)));
+    a.oferta = { activo: $("#a-of-act").checked, texto: $("#a-of-txt").value.trim(), hasta: $("#a-of-fin").value };
     a.metaMes = Math.max(0, n("a-meta") || 0);
     a.contra = { activo: $("#a-contra").checked, recargo: Math.max(0, n("a-recargo") || 0), zonas: $$("[data-contra-z]").filter(x => x.checked).map(x => x.dataset.contraZ) };
     if (a.whatsapp.length < 11) { aviso("El WhatsApp debe llevar 502 y 8 dígitos.", { tipo: "mal" }); return; }
