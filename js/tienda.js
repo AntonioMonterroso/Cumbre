@@ -1263,6 +1263,7 @@ CMB.on(info => {
 
 function pintarMarcador() {
   $("#m-horas").textContent = CMB.ajustes.apartadoHoras + " h";
+  $("#flota-kit").textContent = "−" + CMB.ajustes.kitPct + " %";
   $("#m-gratis").textContent = "Q " + CMB.fmt(CMB.ajustes.envioGratis).replace(".00", "");
   $("#horas-apartado").textContent = CMB.ajustes.apartadoHoras + " horas";
   const wa = CMB.waUrl("Hola CUMBRE, quiero información sobre sus productos.");
@@ -1322,6 +1323,7 @@ function letrasTitulo() {
   let n = 0;
   const partir = cont => {
     [...cont.childNodes].forEach(nodo => {
+      if (nodo.nodeType === 1 && nodo.classList.contains("rotador")) { nodo.classList.add("letra"); nodo.style.setProperty("--i", n++); return; }
       if (nodo.nodeType === 1) { partir(nodo); return; }
       if (nodo.nodeType !== 3) return;
       const frag = document.createDocumentFragment();
@@ -1338,6 +1340,44 @@ function letrasTitulo() {
   };
   $$(".linea > span", h1).forEach(sp => { sp.setAttribute("aria-hidden", "true"); partir(sp); });
   $("#portada").style.setProperty("--fin", (450 + n * 28 + 120) + "ms");
+}
+
+const PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
+function rotarPalabra() {
+  const rot = $(".rotador");
+  if (!rot || reducir) return;
+  PALABRAS.slice(1).forEach(t => { const sp = document.createElement("span"); sp.className = "rot-palabra"; sp.textContent = t; rot.append(sp); });
+  const palabras = $$(".rot-palabra", rot);
+  let i = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    const vieja = palabras[i];
+    i = (i + 1) % palabras.length;
+    const nueva = palabras[i];
+    vieja.classList.add("sale");
+    vieja.classList.remove("actual");
+    nueva.classList.add("actual");
+    setTimeout(() => vieja.classList.remove("sale"), 600);
+  }, 2800);
+}
+
+function profundidad() {
+  if (reducir) return;
+  const port = $("#portada");
+  let raf = 0, mx = 0, my = 0;
+  const poner = () => { raf = 0; port.style.setProperty("--mx", mx.toFixed(3)); port.style.setProperty("--my", my.toFixed(3)); };
+  const pedir = () => { if (!raf) raf = requestAnimationFrame(poner); };
+  if (finoPuntero) {
+    port.addEventListener("pointermove", e => { const r = port.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * 2 - 1; my = (e.clientY - r.top) / r.height * 2 - 1; pedir(); }, { passive: true });
+    port.addEventListener("pointerleave", () => { mx = 0; my = 0; pedir(); });
+  } else {
+    addEventListener("deviceorientation", e => {
+      if (e.gamma == null || e.beta == null) return;
+      mx = Math.max(-1, Math.min(1, e.gamma / 25));
+      my = Math.max(-1, Math.min(1, (e.beta - 45) / 25));
+      pedir();
+    });
+  }
 }
 
 function contarNumeros() {
@@ -1371,6 +1411,8 @@ async function entrada() {
   requestAnimationFrame(() => requestAnimationFrame(activar));
   setTimeout(activar, 450);
   contarNumeros();
+  profundidad();
+  setTimeout(rotarPalabra, reducir ? 0 : 2600);
   iniciarLenis();
   revelarFijos();
 }

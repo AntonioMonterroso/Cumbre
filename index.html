@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
-<link rel="stylesheet" href="css/tienda.css?v=20261130e">
+<link rel="stylesheet" href="css/tienda.css?v=20261130f">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportingGoodsStore","name":"CUMBRE","slogan":"Supera tus límites. Conquista tu cima.","areaServed":"GT","currenciesAccepted":"GTQ","paymentAccepted":"Transferencia bancaria"}</script>
 </head>
 <body>
@@ -77,16 +77,23 @@
 <main>
   <section class="portada" id="portada" aria-label="Portada">
     <div class="portada-foto">
-      <img src="https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=1200" srcset="https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=640 640w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=960 960w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=1400 1400w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=2000 2000w" sizes="(max-width: 760px) 100vw, 58vw" alt="Atleta subiendo las gradas de un estadio" fetchpriority="high" decoding="async">
+      <div class="capa-foto"><img src="https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=1200" srcset="https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=640 640w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=960 960w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=1400 1400w, https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&q=80&w=2000 2000w" sizes="(max-width: 760px) 100vw, 58vw" alt="Atleta subiendo las gradas de un estadio" fetchpriority="high" decoding="async"></div>
+      <div class="capa-etiquetas" aria-hidden="true">
+        <span class="flota flota-1"><svg class="icono"><use href="#i-camion"/></svg> Envío a todo Guatemala</span>
+        <span class="flota flota-2"><svg class="icono"><use href="#i-bolsa"/></svg> Arma tu kit <b id="flota-kit">−10 %</b></span>
+        <span class="flota flota-3"><svg class="icono"><use href="#i-cambio"/></svg> Cambio de talla en 15 días</span>
+      </div>
     </div>
+    <div class="destello" aria-hidden="true"></div>
     <div class="envoltura portada-texto">
       <span class="antetitulo">Tu equipo. Tu reto. Tu cima.</span>
-      <h1><span class="linea"><span>Supera tus</span></span><span class="linea"><span>límites.</span></span><span class="linea"><span><em>Conquista tu cima.</em></span></span></h1>
+      <h1><span class="linea"><span>Supera tus</span></span><span class="linea"><span>límites.</span></span><span class="linea"><span><em>Conquista <span class="tu-rot">tu <span class="rotador"><span class="rot-palabra actual">cima.</span></span></span></em></span></span></h1>
       <p class="bajada">Running, gym, calcetas y accesorios. Escoge tu talla, arma tu kit y te lo llevamos a cualquier departamento.</p>
       <div class="botones">
         <a class="btn" href="#tienda">Comprar ahora <svg class="icono"><use href="#i-flecha"/></svg></a>
         <a class="btn fantasma" href="#kit">Arma tu kit</a>
       </div>
+      <a class="bajar" href="#categorias">Baja para ver más <span class="raton" aria-hidden="true"><i></i></span></a>
     </div>
   </section>
 
@@ -330,11 +337,11 @@
 
 <div class="avisos" id="avisos" aria-live="polite"></div>
 
-<script src="vendor/lenis.min.js?v=20261130e"></script>
-<script src="js/datos.js?v=20261130e"></script>
-<script src="js/almacen.js?v=20261130e"></script>
-<script src="js/geo.js?v=20261130e"></script>
-<script src="js/ocr.js?v=20261130e"></script>
-<script type="module" src="js/tienda.js?v=20261130e"></script>
+<script src="vendor/lenis.min.js?v=20261130f"></script>
+<script src="js/datos.js?v=20261130f"></script>
+<script src="js/almacen.js?v=20261130f"></script>
+<script src="js/geo.js?v=20261130f"></script>
+<script src="js/ocr.js?v=20261130f"></script>
+<script type="module" src="js/tienda.js?v=20261130f"></script>
 </body>
 </html>

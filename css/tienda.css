@@ -741,3 +741,48 @@ a.calif { text-decoration: none; }
   .cat { min-height: 150px; }
   .cat:first-child { min-height: 200px; }
 }
+
+.capa-foto { position: absolute; inset: 0; }
+.capa-etiquetas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.flota { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; background: rgba(248, 249, 253, 0.9); color: var(--carbon); font-size: var(--t-xs); font-weight: 750; letter-spacing: 0.02em; white-space: nowrap; box-shadow: 0 14px 34px rgba(10, 15, 31, 0.28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.flota .icono { width: 16px; height: 16px; color: var(--rosa-osc); }
+.flota b { color: var(--rosa-osc); }
+.flota-1 { left: 7%; top: 18%; }
+.flota-2 { right: 7%; top: 46%; }
+.flota-3 { left: 10%; bottom: 14%; }
+.destello { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.destello::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; background: linear-gradient(105deg, rgba(255, 200, 225, 0) 0%, rgba(255, 200, 225, 0.18) 45%, rgba(255, 255, 255, 0.28) 50%, rgba(255, 200, 225, 0.18) 55%, rgba(255, 200, 225, 0) 100%); translate: -120% 0; opacity: 0; mix-blend-mode: screen; }
+.portada h1 .rotador { display: inline-grid; vertical-align: bottom; }
+.tu-rot { white-space: nowrap; }
+.rot-palabra { grid-area: 1 / 1; white-space: nowrap; }
+.rot-palabra:not(.actual) { opacity: 0; }
+.bajar { display: inline-flex; align-items: center; gap: var(--s3); margin-top: var(--s8); color: #aeb6cf; font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.raton { position: relative; width: 22px; height: 34px; border: 2px solid currentColor; border-radius: 12px; }
+.raton i { position: absolute; left: 50%; top: 6px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--rosa); }
+@media (max-width: 1099px), (max-aspect-ratio: 1/1) {
+  .bajar { display: none; }
+  .flota { padding: 8px 12px; font-size: 11px; }
+  .flota-3 { display: none; }
+  .flota-1 { left: 5%; top: auto; bottom: 18%; }
+  .flota-2 { right: 5%; top: 14%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capa-foto { transform: translate3d(calc(var(--mx, 0) * -16px), calc(var(--my, 0) * -12px), 0); transition: transform 900ms var(--ease-out); }
+  .capa-etiquetas { transform: translate3d(calc(var(--mx, 0) * 26px), calc(var(--my, 0) * 18px), 0); transition: transform 900ms var(--ease-out); }
+  .portada-texto { transform: translate3d(calc(var(--mx, 0) * 7px), calc(var(--my, 0) * 5px), 0); transition: transform 1100ms var(--ease-out); }
+  .flota { opacity: 0; filter: blur(10px); scale: 0.9; transition: opacity 800ms var(--ease-out), filter 900ms var(--ease-out), scale 900ms var(--ease-out); }
+  .portada.entro .flota { opacity: 1; filter: none; scale: 1; animation: flotar 6s ease-in-out infinite alternate; }
+  .portada.entro .flota-1 { transition-delay: calc(var(--fin, 1300ms) + 250ms); animation-delay: calc(var(--fin, 1300ms) + 1200ms); }
+  .portada.entro .flota-2 { transition-delay: calc(var(--fin, 1300ms) + 420ms); animation-delay: calc(var(--fin, 1300ms) + 1800ms); }
+  .portada.entro .flota-3 { transition-delay: calc(var(--fin, 1300ms) + 590ms); animation-delay: calc(var(--fin, 1300ms) + 2400ms); }
+  .portada.entro .destello::after { animation: destello 1600ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--fin, 1300ms) + 500ms) 1 both; }
+  .bajar { opacity: 0; transition: opacity 900ms var(--ease-out); }
+  .portada.entro .bajar { opacity: 1; transition-delay: calc(var(--fin, 1300ms) + 700ms); }
+  .raton i { animation: raton 1.8s var(--ease-out) infinite; }
+  .rot-palabra { transition: opacity 420ms var(--ease-out), filter 480ms var(--ease-out), translate 520ms var(--ease-out); }
+  .rot-palabra:not(.actual) { filter: blur(10px); translate: 0 0.45em; }
+  .rot-palabra.sale { opacity: 0; filter: blur(10px); translate: 0 -0.45em; }
+}
+@keyframes flotar { from { translate: 0 -5px; } to { translate: 0 6px; } }
+@keyframes destello { 0% { translate: -120% 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { translate: 280% 0; opacity: 0; } }
+@keyframes raton { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(10px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
