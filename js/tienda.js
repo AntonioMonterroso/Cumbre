@@ -25,8 +25,8 @@ function fotoTam(url, w) {
   return url.replace(/([?&])w=\d+/, "$1w=" + w).replace(/([?&])h=\d+/, "$1h=" + w);
 }
 function imagenDe(p, color, w = 400) { return p && p.foto ? fotoTam(p.foto, w) : placeholder; }
-function srcsetDe(p) { return p && esUnsplash(p.foto) ? [360, 600, 900, 1200].map(w => fotoTam(p.foto, w) + " " + w + "w").join(", ") : ""; }
-function encolar(img, p, tam = "(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 280px") {
+function srcsetDe(p) { return p && esUnsplash(p.foto) ? [400, 600, 800, 1000, 1300, 1600].map(w => fotoTam(p.foto, w).replace(/([?&])q=\d+/, "$1q=82") + " " + w + "w").join(", ") : ""; }
+function encolar(img, p, tam = "(max-width: 640px) 64vw, (max-width: 1100px) 42vw, 380px") {
   const ss = srcsetDe(p);
   if (ss) { img.srcset = ss; img.sizes = tam; }
   img.decoding = "async";
@@ -590,7 +590,7 @@ function abrirFicha(id) {
   const im = $("#ficha-img");
   im.removeAttribute("srcset");
   im.alt = p.nombre;
-  encolar(im, p, "(max-width: 860px) 100vw, 560px");
+  encolar(im, p, "(max-width: 860px) 110vw, 640px");
   abrirCapa($("#ficha"), { alCerrar: () => pintarVistos() });
 }
 
@@ -1418,7 +1418,7 @@ function pintarTicketKit() {
   $("#kit-antes").textContent = Q(calc.subtotal);
   $("#kit-total").textContent = Q(calc.neto);
   $("#kit-ahorro").textContent = calc.kit.monto ? `Ahorras ${Q(calc.kit.monto)} con el kit` : "";
-  $("#kit-fotos").innerHTML = its.map(x => `<figure><img alt="${esc(x.p.nombre)}" src="${imagenDe(x.p, null, 400)}" loading="lazy" decoding="async"><figcaption>${esc(x.p.nombre)}<b>${Q(CMB.precioDe(x.p, x.talla))}</b></figcaption></figure>`).join("");
+  $("#kit-fotos").innerHTML = its.map(x => `<figure><img alt="${esc(x.p.nombre)}" src="${imagenDe(x.p, null, 700)}" loading="lazy" decoding="async"><figcaption>${esc(x.p.nombre)}<b>${Q(CMB.precioDe(x.p, x.talla))}</b></figcaption></figure>`).join("");
 }
 $("#agregar-kit").addEventListener("click", () => {
   const its = kitItems();
@@ -1429,7 +1429,7 @@ $("#agregar-kit").addEventListener("click", () => {
 
 function iniciarLenis() {
   if (reducir || !window.Lenis) return;
-  lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95, smoothWheel: true });
+  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, smoothWheel: true });
   const f = t => { lenis.raf(t); requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
@@ -1474,8 +1474,39 @@ function letrasTitulo() {
 }
 
 const PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
+function urlNitida(im, caja) {
+  const base = (im.dataset.src || im.getAttribute("src") || "").split("?")[0];
+  if (!base) return "";
+  const pos = (im.style.objectPosition || "50% 50%").split(" ").map(v => Math.min(1, Math.max(0, parseFloat(v) / 100 || 0.5)));
+  const k = Math.min(devicePixelRatio || 1, 2.5) * 1.24;
+  let w = Math.ceil(caja.width * k / 100) * 100, h = Math.ceil(caja.height * k / 100) * 100;
+  const tope = 2600 / Math.max(w, h);
+  if (tope < 1) { w = Math.round(w * tope); h = Math.round(h * tope); }
+  return `${base}?auto=format&fit=crop&crop=focalpoint&fp-x=${pos[0]}&fp-y=${pos[1]}&q=85&w=${w}&h=${h}`;
+}
+function nitidas() {
+  const capa = $(".capa-foto");
+  if (!capa) return;
+  const caja = { width: capa.offsetWidth, height: capa.offsetHeight };
+  if (!caja.width || !caja.height) return;
+  $$(".capa-foto img").forEach(im => {
+    const url = urlNitida(im, caja);
+    if (!url) return;
+    if (im.dataset.src) { im.dataset.src = url; im.removeAttribute("data-srcset"); return; }
+    if (im.dataset.nitida === url) return;
+    im.dataset.nitida = url;
+    const pre = new Image();
+    pre.decoding = "async";
+    pre.onload = () => { if (im.dataset.nitida !== url) return; im.removeAttribute("srcset"); im.removeAttribute("sizes"); im.src = url; };
+    pre.src = url;
+  });
+}
+let relojNitidas = 0;
+addEventListener("resize", () => { clearTimeout(relojNitidas); relojNitidas = setTimeout(nitidas, 350); });
 function cargarFotosPortada() {
-  $$(".capa-foto img[data-src]").forEach(im => { im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.removeAttribute("data-src"); im.removeAttribute("data-srcset"); });
+  $(".portada").classList.add("fotos-vivas");
+  nitidas();
+  $$(".capa-foto img[data-src]").forEach(im => { if (im.dataset.srcset) im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.dataset.nitida = im.dataset.src; im.removeAttribute("data-src"); im.removeAttribute("data-srcset"); });
 }
 let fotoN = 0;
 function cambiarFoto() {
@@ -1612,6 +1643,7 @@ async function entrada() {
   contarNumeros();
   profundidad();
   setTimeout(rotarPalabra, reducir ? 0 : 2600);
+  requestAnimationFrame(nitidas);
   setTimeout(cargarFotosPortada, reducir ? 0 : 1800);
   pintarDestacados();
   iniciarOferta();

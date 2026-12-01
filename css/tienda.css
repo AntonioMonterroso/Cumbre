@@ -959,7 +959,7 @@ a.calif { text-decoration: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .portada.fotos-vivas .capa-foto img { transition: opacity 2000ms var(--ease-in-out), filter 2000ms var(--ease-in-out), --ps 7000ms var(--ease-out); }
-  .portada.fotos-vivas .capa-foto img:not(.activa) { opacity: 0; --ps: 1.2; filter: blur(8px) brightness(0.75); }
+  .portada.fotos-vivas .capa-foto img:not(.activa) { opacity: 0; --ps: 1.16; filter: brightness(0.8); }
   .portada.fotos-vivas .capa-foto img.activa { opacity: 1; --ps: 1.1; filter: none; }
   .rot-palabra { transition: opacity 700ms var(--ease-out), filter 800ms var(--ease-out), translate 900ms var(--ease-out); }
   .rot-palabra:not(.actual) { filter: blur(12px); translate: 0 0.35em; }
@@ -982,3 +982,5 @@ a.calif { text-decoration: none; }
   .confianza li { padding: 6px 4px; font-size: 10px; }
 }
 @media (max-width: 360px) { .barra .marca span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .barra .acciones { gap: 0; } }
+
+.capa-foto img, .tarjeta-foto img, #ficha-img { image-rendering: auto; backface-visibility: hidden; }
