@@ -370,10 +370,51 @@ $("#abrir-filtros").addEventListener("click", () => abrirCapa($("#cajon-filtros"
 
 function pintarChips() {
   const cats = [{ id: "", nombre: "Todo" }, ...CMB.categorias];
-  $("#chips-cat").innerHTML = cats.map(c => {
-    const n = CMB.productos.filter(p => p.activo && (!c.id || p.cat === c.id)).length;
-    return `<button class="chip" data-chip="${c.id}" aria-pressed="${filtro.cat === c.id}">${esc(c.nombre)} <small>${n}</small></button>`;
-  }).join("");
+  const caja = $("#chips-cat");
+  const cuenta = c => CMB.productos.filter(p => p.activo && (!c.id || p.cat === c.id)).length;
+  const hay = $$(".chip", caja);
+  if (hay.length === cats.length && hay.every((b, i) => b.dataset.chip === cats[i].id)) {
+    hay.forEach((b, i) => { b.setAttribute("aria-pressed", String(filtro.cat === cats[i].id)); $("small", b).textContent = cuenta(cats[i]); });
+    moverPastilla(false);
+    return;
+  }
+  caja.innerHTML = `<span class="pastilla quieta" aria-hidden="true"></span>` + cats.map(c => `<button class="chip" data-chip="${c.id}" aria-pressed="${filtro.cat === c.id}">${esc(c.nombre)} <small>${cuenta(c)}</small></button>`).join("");
+  caja.classList.add("con-pastilla");
+  moverPastilla(true);
+}
+function moverPastilla(quieta) {
+  const caja = $("#chips-cat");
+  const p = $(".pastilla", caja);
+  const a = $('.chip[aria-pressed="true"]', caja);
+  if (!p) return;
+  if (!a) { p.style.opacity = "0"; return; }
+  p.style.opacity = "1";
+  if (quieta) p.classList.add("quieta");
+  const W = caja.clientWidth, H = caja.clientHeight;
+  const t = a.offsetTop, l = a.offsetLeft, r = W - l - a.offsetWidth, b = H - t - a.offsetHeight;
+  p.style.clipPath = `inset(${t}px ${r}px ${b}px ${l}px round 999px)`;
+  if (quieta) { void p.offsetWidth; requestAnimationFrame(() => p.classList.remove("quieta")); }
+}
+if ("ResizeObserver" in window) new ResizeObserver(() => moverPastilla(true)).observe($("#chips-cat"));
+
+let cuentaAnt = null, cuentaRaf = 0;
+function pintarCuenta(n) {
+  const el = $("#resultado");
+  const txt = k => k === 1 ? "1 producto" : `${k} productos`;
+  cancelAnimationFrame(cuentaRaf);
+  const desde = cuentaAnt;
+  cuentaAnt = n;
+  if (reducir || desde == null || desde === n) { el.innerHTML = `<span class="solo-lector">${txt(n)}</span><span aria-hidden="true">${txt(n)}</span>`; return; }
+  el.innerHTML = `<span class="solo-lector">${txt(n)}</span><span aria-hidden="true" class="cuenta-viva">${txt(desde)}</span>`;
+  const vivo = $(".cuenta-viva", el);
+  const t0 = performance.now(), dur = 460;
+  const paso = ahora => {
+    const k = Math.min(1, (ahora - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    vivo.textContent = txt(Math.round(desde + (n - desde) * e));
+    if (k < 1) cuentaRaf = requestAnimationFrame(paso);
+  };
+  cuentaRaf = requestAnimationFrame(paso);
 }
 $("#chips-cat").addEventListener("click", e => {
   const b = e.target.closest("[data-chip]");
@@ -453,6 +494,25 @@ function htmlRapida(p) {
 }
 
 let rejillaVista = false;
+const paralaje = (() => {
+  if (reducir || finoPuntero || !("IntersectionObserver" in window)) return null;
+  const vivas = new Set();
+  const io = new IntersectionObserver(es => es.forEach(en => en.isIntersecting ? vivas.add(en.target) : vivas.delete(en.target)), { rootMargin: "60px 0px" });
+  let raf = 0;
+  const mover = () => {
+    raf = 0;
+    const h = innerHeight;
+    vivas.forEach(f => {
+      if (!f.isConnected) { vivas.delete(f); return; }
+      const r = f.getBoundingClientRect();
+      const c = Math.max(-1, Math.min(1, ((r.top + r.height / 2) / h) * 2 - 1));
+      f.style.setProperty("--cy", c.toFixed(3));
+    });
+  };
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(mover); }, { passive: true });
+  document.addEventListener("touchstart", () => {}, { passive: true });
+  return { observar(fotos) { io.disconnect(); vivas.clear(); fotos.forEach(f => io.observe(f)); requestAnimationFrame(mover); } };
+})();
 const SUAVE = "cubic-bezier(0.23, 1, 0.32, 1)";
 function olear(tarjetas, rej) {
   if (!ioRevelar) return;
@@ -504,14 +564,39 @@ function pintarRejilla() {
     });
   }
   const activos = filtro.cat || filtro.texto || filtro.tallas.size || filtro.colores.size || filtro.max != null;
-  $("#resultado").textContent = r.length === 1 ? "1 producto" : `${r.length} productos`;
+  pintarCuenta(r.length);
+  if (paralaje) paralaje.observar($$(".tarjeta-foto", rej));
   $("#limpiar").hidden = !activos;
   const lv = $("#limpiar-vacio");
   if (lv) lv.onclick = () => $("#limpiar").click();
 }
-function alternarFav(id) {
+function chispas(el) {
+  if (reducir || !el) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const caja = document.createElement("span");
+  caja.className = "chispas";
+  caja.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("i");
+    const ang = (i / n) * Math.PI * 2 - Math.PI / 2 + (Math.random() - 0.5) * 0.35;
+    const d0 = 9, d1 = 24 + Math.random() * 12;
+    const x0 = Math.cos(ang) * d0, y0 = Math.sin(ang) * d0, x1 = Math.cos(ang) * d1, y1 = Math.sin(ang) * d1;
+    caja.append(s);
+    s.animate([
+      { transform: `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px) scale(1)`, opacity: 0 },
+      { transform: `translate(${(x0 + (x1 - x0) * 0.45).toFixed(1)}px, ${(y0 + (y1 - y0) * 0.45).toFixed(1)}px) scale(1)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${x1.toFixed(1)}px, ${y1.toFixed(1)}px) scale(0.4)`, opacity: 0 }
+    ], { duration: 560 + Math.random() * 160, easing: SUAVE, fill: "forwards" });
+  }
+  document.body.append(caja);
+  setTimeout(() => caja.remove(), 900);
+}
+function alternarFav(id, origen = null) {
   const p = CMB.producto(id);
   const ya = favs.includes(id);
+  if (!ya) chispas(origen);
   favs = ya ? favs.filter(x => x !== id) : [id, ...favs];
   guardarLocal("cumbre.favs", favs);
   $$(`[data-fav="${id}"]`).forEach(b => {
@@ -548,19 +633,29 @@ function pintarVistos() {
   el.hidden = false;
   el.innerHTML = `<h3>Viste hace poco</h3><div class="fila-vistos">${vistos.map(id => { const p = CMB.producto(id); return `<button class="sugerido" data-visto="${p.id}"><img alt="" src="${imagenDe(p, p.colores[0].n)}"><span>${esc(p.nombre)}</span><b>${Q(p.precio)}</b></button>`; }).join("")}</div>`;
 }
-$("#vistos").addEventListener("click", e => { const b = e.target.closest("[data-visto]"); if (b) abrirFicha(b.dataset.visto); });
+$("#vistos").addEventListener("click", e => { const b = e.target.closest("[data-visto]"); if (b) abrirFicha(b.dataset.visto, $("img", b)); });
 
 $("#rejilla").addEventListener("click", e => {
   const fv = e.target.closest("[data-fav]");
-  if (fv) { alternarFav(fv.dataset.fav); return; }
+  if (fv) { alternarFav(fv.dataset.fav, fv); return; }
   const rp = e.target.closest("[data-rap]");
   if (rp) {
     const foto = $(".tarjeta-foto img", rp.closest(".tarjeta"));
     if (agregar(rp.dataset.rap, rp.dataset.color, rp.dataset.talla, 1, false, foto)) {
       const t = rp.closest(".tarjeta");
-      const nueva = htmlRapida(CMB.producto(rp.dataset.rap));
+      const pr = CMB.producto(rp.dataset.rap);
       const vieja = $(".rapida", t);
-      if (vieja && nueva) vieja.outerHTML = nueva; else if (vieja) vieja.remove();
+      if (vieja) {
+        $(".rapida-ok", vieja)?.remove();
+        vieja.classList.add("hecho");
+        vieja.insertAdjacentHTML("beforeend", `<div class="rapida-ok" role="status"><span class="ok-check">${ico("check")}</span> ${pr.tallas.length > 1 ? (pr.precioTalla ? esc(rp.dataset.talla) : "Talla " + esc(rp.dataset.talla)) + " en tu canasta" : "En tu canasta"}</div>`);
+        clearTimeout(vieja._ok);
+        vieja._ok = setTimeout(() => {
+          if (!vieja.isConnected) return;
+          const nueva = htmlRapida(CMB.producto(pr.id));
+          if (nueva) vieja.outerHTML = nueva; else vieja.remove();
+        }, 1500);
+      }
     }
     return;
   }
@@ -568,19 +663,113 @@ $("#rejilla").addEventListener("click", e => {
   const r = e.target.closest("[data-rapido]");
   if (r) {
     const p = CMB.producto(r.dataset.rapido);
-    if (p.colores.length === 1 && p.tallas.length === 1) { const v1 = primeraVariante(p); if (v1) agregar(p.id, v1.color, v1.talla, 1, false, $(".tarjeta-foto img", r.closest(".tarjeta"))); }
+    if (p.colores.length === 1 && p.tallas.length === 1) {
+      const v1 = primeraVariante(p);
+      if (v1 && agregar(p.id, v1.color, v1.talla, 1, false, $(".tarjeta-foto img", r.closest(".tarjeta")))) {
+        r.classList.add("hecho");
+        r.innerHTML = `<span class="ok-check">${ico("check")}</span>`;
+        clearTimeout(r._ok);
+        r._ok = setTimeout(() => { if (!r.isConnected) return; r.classList.remove("hecho"); r.innerHTML = ico("mas"); }, 1500);
+      }
+    }
     else abrirFicha(p.id);
     return;
   }
-  if (v) abrirFicha(v.dataset.ver);
+  if (v) abrirFicha(v.dataset.ver, $(".tarjeta-foto img", v.closest(".tarjeta")));
 });
 
 function pintarTienda() { pintarChips(); pintarFiltros(); pintarRejilla(); }
 
 const sel = { id: null, color: null, talla: null, cant: 1 };
-function abrirFicha(id) {
+const CURVA_VUELO = "cubic-bezier(0.32, 0.72, 0, 1)";
+let fichaVuelo = null;
+function enPantalla(el) {
+  if (!el || !el.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 8 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? r : null;
+}
+function mapaFoto(S, F, radio) {
+  const k = Math.max(S.width / F.width, S.height / F.height);
+  const tx = S.left + S.width / 2 - F.left - F.width * k / 2;
+  const ty = S.top + S.height / 2 - F.top - F.height * k / 2;
+  const ix = Math.max(0, (F.width - S.width / k) / 2), iy = Math.max(0, (F.height - S.height / k) / 2);
+  const rr = (radio / k).toFixed(2) + "px";
+  return { transform: `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${k.toFixed(4)})`, clipPath: `inset(${iy.toFixed(2)}px ${ix.toFixed(2)}px ${iy.toFixed(2)}px ${ix.toFixed(2)}px round ${rr} ${rr} ${rr} ${rr})` };
+}
+function marcoFoto() {
+  const movil = matchMedia("(max-width: 860px)").matches;
+  return { transform: "translate(0px, 0px) scale(1)", clipPath: `inset(0px 0px 0px 0px round ${movil ? "20px 20px 0px 0px" : "20px 0px 0px 20px"})` };
+}
+function clonFoto(src, F) {
+  const c = document.createElement("img");
+  c.src = src;
+  c.alt = "";
+  c.className = "vuelo-ficha";
+  c.style.cssText = `left:${F.left}px;top:${F.top}px;width:${F.width}px;height:${F.height}px`;
+  document.body.append(c);
+  return c;
+}
+function radioDe(img) { return parseFloat(getComputedStyle(img.parentElement).borderTopLeftRadius) || 14; }
+function cortarVuelo() {
+  if (!fichaVuelo) return;
+  if (fichaVuelo.anim) fichaVuelo.anim.cancel();
+  if (fichaVuelo.clon) fichaVuelo.clon.remove();
+  fichaVuelo.anim = fichaVuelo.clon = null;
+  if (fichaVuelo.origen) fichaVuelo.origen.classList.remove("en-vuelo");
+  $("#ficha").classList.remove("volando");
+}
+function vueloAbrir(origen, S) {
+  const ficha = $("#ficha");
+  const F = $("#ficha-visor").getBoundingClientRect();
+  if (!F.width || !F.height) { ficha.classList.remove("volando"); return; }
+  const clon = clonFoto(origen.currentSrc || origen.src, F);
+  origen.classList.add("en-vuelo");
+  const anim = clon.animate([mapaFoto(S, F, radioDe(origen)), marcoFoto()], { duration: 560, easing: CURVA_VUELO });
+  fichaVuelo = { origen, clon, anim };
+  anim.onfinish = () => {
+    origen.classList.remove("en-vuelo");
+    const im = $("#ficha-img");
+    const soltar = () => {
+      if (!fichaVuelo || fichaVuelo.clon !== clon) return;
+      ficha.classList.remove("volando");
+      fichaVuelo.anim = clon.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: SUAVE, fill: "forwards" });
+      fichaVuelo.anim.onfinish = () => { clon.remove(); if (fichaVuelo && fichaVuelo.clon === clon) fichaVuelo.clon = fichaVuelo.anim = null; };
+    };
+    if (im.complete && im.naturalWidth) soltar();
+    else { im.addEventListener("load", soltar, { once: true }); setTimeout(soltar, 700); }
+  };
+}
+function vueloCerrar() {
+  const ficha = $("#ficha");
+  const v = fichaVuelo;
+  cortarVuelo();
+  fichaVuelo = null;
+  const fin = () => { if (!ficha.classList.contains("abierto")) ficha.classList.remove("sin-salto"); };
+  if (!v || reducir || !ficha.classList.contains("sin-salto")) { setTimeout(fin, 320); return; }
+  const S = enPantalla(v.origen);
+  const F = $("#ficha-visor").getBoundingClientRect();
+  const im = $("#ficha-img");
+  if (!S || !F.width) { setTimeout(fin, 320); return; }
+  const clon = clonFoto(im.currentSrc || im.src || v.origen.currentSrc, F);
+  ficha.classList.add("volando");
+  v.origen.classList.add("en-vuelo");
+  const anim = clon.animate([marcoFoto(), mapaFoto(S, F, radioDe(v.origen))], { duration: 420, easing: CURVA_VUELO, fill: "forwards" });
+  fichaVuelo = { origen: v.origen, clon, anim, cerrando: true };
+  anim.onfinish = () => {
+    v.origen.classList.remove("en-vuelo");
+    const fuera = clon.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: SUAVE, fill: "forwards" });
+    fuera.onfinish = () => { clon.remove(); if (!ficha.classList.contains("abierto")) ficha.classList.remove("volando", "sin-salto"); if (fichaVuelo && fichaVuelo.clon === clon) fichaVuelo = null; };
+  };
+}
+
+function abrirFicha(id, origen = null) {
   const p = CMB.producto(id);
   if (!p) return;
+  const ficha = $("#ficha");
+  const yaAbierta = ficha.classList.contains("abierto");
+  if (yaAbierta) { cortarVuelo(); fichaVuelo = null; }
+  if (fichaVuelo && fichaVuelo.cerrando) { cortarVuelo(); fichaVuelo = null; }
+  const S = !yaAbierta && !reducir && origen && (origen.currentSrc || origen.src) && origen.complete ? enPantalla(origen) : null;
   const v = primeraVariante(p) || { color: p.colores[0].n, talla: p.tallas[0] };
   Object.assign(sel, { id, color: v.color, talla: v.talla, cant: 1 });
   calcAbierta = false;
@@ -589,9 +778,14 @@ function abrirFicha(id) {
   pintarFicha();
   const im = $("#ficha-img");
   im.removeAttribute("srcset");
+  im.classList.remove("listo");
   im.alt = p.nombre;
   encolar(im, p, "(max-width: 860px) 110vw, 640px");
-  abrirCapa($("#ficha"), { alCerrar: () => pintarVistos() });
+  if (yaAbierta) return;
+  ficha.classList.toggle("sin-salto", !!S);
+  ficha.classList.toggle("volando", !!S);
+  abrirCapa(ficha, { alCerrar: () => { pintarVistos(); vueloCerrar(); } });
+  if (S) vueloAbrir(origen, S);
 }
 
 function pintarFicha() {
@@ -659,13 +853,13 @@ $("#ficha-info").addEventListener("keydown", e => { if (e.target.id === "calc-v"
 $("#ficha-info").addEventListener("click", e => {
   const p = CMB.producto(sel.id);
   const fv = e.target.closest("[data-fav]");
-  if (fv) { alternarFav(fv.dataset.fav); return; }
+  if (fv) { alternarFav(fv.dataset.fav, fv); return; }
   if (e.target.closest("[data-ir-resenas]")) { e.preventDefault(); $("#ficha-resenas")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const lk = e.target.closest("[data-look]");
   if (lk) {
     let n = 0;
     lk.dataset.look.split(",").forEach(id => { const x = CMB.producto(id); const v = x && primeraVariante(x); if (v && agregar(id, v.color, v.talla, 1, true)) n++; });
-    if (n) aviso(`Agregaste ${n} piezas para completar el look.`, { accion: "Ver canasta", fn: () => { cerrarCapa($("#ficha")); abrirCarrito(); } });
+    if (n) aviso(`Agregaste ${n} piezas para completar el look.`, { accion: "Ver canasta", fn: () => { cortarVuelo(); fichaVuelo = null; cerrarCapa($("#ficha")); abrirCarrito(); } });
     return;
   }
   if (e.target.closest("[data-calc]")) {
@@ -700,7 +894,7 @@ $("#ficha-info").addEventListener("click", e => {
     sel.cant = Math.max(1, Math.min(Math.max(1, hay), sel.cant + Number(k.dataset.cant)));
     pintarFicha();
   } else if (e.target.closest("#ficha-agregar")) {
-    if (agregar(p.id, sel.color, sel.talla, sel.cant, false, $("#ficha-img"))) { cerrarCapa($("#ficha")); }
+    if (agregar(p.id, sel.color, sel.talla, sel.cant, false, $("#ficha-img"))) { cortarVuelo(); fichaVuelo = null; cerrarCapa($("#ficha")); }
   } else if (e.target.closest("[data-guia]")) abrirGuia();
   else if (o) abrirFicha(o.dataset.otro);
 });
@@ -1559,7 +1753,7 @@ function pintarDestacados() {
   const top = CMB.productos.filter(p => p.activo && CMB.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
   $("#destacados").innerHTML = top.map(p => `<button type="button" class="destacado" data-dest="${p.id}"><img alt="" src="${imagenDe(p, null, 160)}" loading="lazy" decoding="async"><span><b>${esc(p.nombre)}</b><i>${Q(p.precio)}</i></span></button>`).join("");
 }
-$("#destacados").addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (b) abrirFicha(b.dataset.dest); });
+$("#destacados").addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (b) abrirFicha(b.dataset.dest, $("img", b)); });
 
 let relojOferta = 0;
 function iniciarOferta() {
