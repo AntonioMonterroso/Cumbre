@@ -775,12 +775,17 @@ function abrirFicha(id, origen = null) {
   calcAbierta = false;
   vistos = [id, ...vistos.filter(x => x !== id)].slice(0, 8);
   guardarLocal("cumbre.vistos", vistos);
+  $("#ficha-info").dataset.id = "";
   pintarFicha();
+  cascadaFicha();
+  $("#ficha-info").scrollTop = 0;
+  $("#ficha").scrollTop = 0;
   const im = $("#ficha-img");
   im.removeAttribute("srcset");
   im.classList.remove("listo");
   im.alt = p.nombre;
-  encolar(im, p, "(max-width: 860px) 110vw, 640px");
+  $("#ficha-visor").classList.remove("lupa");
+  encolar(im, p, finoPuntero ? "(max-width: 860px) 110vw, 1000px" : "(max-width: 860px) 110vw, 640px");
   if (yaAbierta) return;
   ficha.classList.toggle("sin-salto", !!S);
   ficha.classList.toggle("volando", !!S);
@@ -788,8 +793,78 @@ function abrirFicha(id, origen = null) {
   if (S) vueloAbrir(origen, S);
 }
 
+function medirFicha(info) {
+  if (info.dataset.id !== sel.id || !info.firstElementChild) return null;
+  const t = $(".tallas-op .talla[aria-pressed='true']", info);
+  const c = $(".colores-op .punto[aria-pressed='true']", info);
+  const num = $(".comprar .num", info);
+  return { t: t && [t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight], c: c && [c.offsetLeft, c.offsetTop], color: c && c.dataset.color, cant: num ? Number(num.textContent) : null, arriba: info.scrollTop, fichaArriba: $("#ficha").scrollTop };
+}
+function marcaTalla(info, antes) {
+  const caja = $(".tallas-op", info);
+  if (!caja) return;
+  const t = $(".talla[aria-pressed='true']", caja);
+  if (!t || t.disabled) return;
+  caja.classList.add("con-marca");
+  const m = document.createElement("span");
+  m.className = "marca-talla";
+  m.setAttribute("aria-hidden", "true");
+  caja.prepend(m);
+  const W = caja.clientWidth, H = caja.clientHeight;
+  const recorte = r => `inset(${r[1]}px ${W - r[0] - r[2]}px ${H - r[1] - r[3]}px ${r[0]}px round 10px)`;
+  const ahora = [t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight];
+  if (antes && antes.t && !reducir && antes.t.join() !== ahora.join()) {
+    m.style.clipPath = recorte(antes.t);
+    void m.offsetWidth;
+    caja.classList.add("desliza");
+    m.classList.add("anda");
+    m.style.clipPath = recorte(ahora);
+    setTimeout(() => caja.classList.remove("desliza"), 520);
+  } else m.style.clipPath = recorte(ahora);
+}
+function anilloColor(info, antes) {
+  const caja = $(".colores-op", info);
+  if (!caja) return;
+  const c = $(".punto[aria-pressed='true']", caja);
+  if (!c) return;
+  caja.classList.add("con-anillo");
+  const a = document.createElement("span");
+  a.className = "anillo";
+  a.setAttribute("aria-hidden", "true");
+  caja.append(a);
+  const lugar = (x, y) => `translate(${x - 2}px, ${y - 2}px)`;
+  a.style.transform = lugar(c.offsetLeft, c.offsetTop);
+  if (antes && antes.c && !reducir && (antes.c[0] !== c.offsetLeft || antes.c[1] !== c.offsetTop)) {
+    a.animate([{ transform: lugar(antes.c[0], antes.c[1]) }, { transform: lugar(c.offsetLeft, c.offsetTop) }], { duration: 420, easing: CURVA_VUELO });
+    const b = $(".grupo-op .titulo-op b", info);
+    if (b) b.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: SUAVE });
+  }
+}
+function girarCantidad(info, antes) {
+  const num = $(".comprar .num", info);
+  if (!num || !antes || antes.cant == null || reducir) return;
+  const n = Number(num.textContent);
+  if (n === antes.cant) return;
+  const d = n > antes.cant ? 1 : -1;
+  num.animate([{ opacity: 0, transform: `translateY(${d * 70}%)` }, { opacity: 1, transform: "none" }], { duration: 240, easing: SUAVE });
+  const pr = $("#ficha-agregar", info);
+  if (pr) pr.animate([{ transform: "scale(0.985)" }, { transform: "none" }], { duration: 200, easing: SUAVE });
+}
+function cascadaFicha() {
+  const info = $("#ficha-info");
+  [...info.children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 11)));
+  info.classList.remove("entra");
+  void info.offsetWidth;
+  info.classList.add("entra");
+  clearTimeout(info._entra);
+  info._entra = setTimeout(() => info.classList.remove("entra"), 1300);
+}
+
 function pintarFicha() {
   const p = CMB.producto(sel.id);
+  const infoF = $("#ficha-info");
+  const antes = medirFicha(infoF);
+  if (antes) { infoF.classList.remove("entra"); clearTimeout(infoF._entra); }
   const cat = CMB.categorias.find(c => c.id === p.cat);
   const precio = CMB.precioDe(p, sel.talla);
   const hay = CMB.disponible(p, sel.color, sel.talla) - enCarrito(p.id, sel.color, sel.talla);
@@ -832,6 +907,11 @@ function pintarFicha() {
     ${juntos.length ? `<div class="sugeridos"><h3 style="margin-top:0">Completa el look</h3><div class="sugeridos-lista">${juntos.map(x => `<button class="sugerido" data-otro="${x.id}"><img alt="" data-src-p="${x.id}"><span>${esc(x.nombre)}</span><b>${Q(x.precio)}</b></button>`).join("")}</div><button class="btn claro chico ancho-total" style="margin-top:var(--s3)" data-look="${juntos.map(x => x.id).join(",")}">${ico("mas")} Agregar los ${juntos.length} · ${Q(totalLook)}</button></div>` : ""}
     ${resenas.length ? `<div class="resenas" id="ficha-resenas"><h3>Lo que dicen</h3>${resenas.map(r => `<article class="resena">${estrellas(r.estrellas, 13)}<p>${esc(r.texto)}</p><small>${esc(r.nombre)} · ${new Date(r.t).toLocaleDateString("es-GT", { day: "numeric", month: "short", year: "numeric" })} · Compra verificada</small></article>`).join("")}</div>` : ""}`;
   $$("[data-src-p]", $("#ficha-info")).forEach(img => { const x = CMB.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
+  infoF.dataset.id = sel.id;
+  marcaTalla(infoF, antes);
+  anilloColor(infoF, antes);
+  girarCantidad(infoF, antes);
+  if (antes) { infoF.scrollTop = antes.arriba; $("#ficha").scrollTop = antes.fichaArriba; }
 }
 
 function TIPO_CALC(p) {
@@ -894,10 +974,100 @@ $("#ficha-info").addEventListener("click", e => {
     sel.cant = Math.max(1, Math.min(Math.max(1, hay), sel.cant + Number(k.dataset.cant)));
     pintarFicha();
   } else if (e.target.closest("#ficha-agregar")) {
-    if (agregar(p.id, sel.color, sel.talla, sel.cant, false, $("#ficha-img"))) { cortarVuelo(); fichaVuelo = null; cerrarCapa($("#ficha")); }
+    const boton = $("#ficha-agregar");
+    if (boton.classList.contains("hecho")) return;
+    if (agregar(p.id, sel.color, sel.talla, sel.cant, false, $("#ficha-img"))) {
+      cortarVuelo();
+      fichaVuelo = null;
+      if (reducir) { cerrarCapa($("#ficha")); return; }
+      boton.classList.add("hecho");
+      boton.innerHTML = `<span class="ok-check">${ico("check")}</span> En tu canasta`;
+      const id = p.id;
+      setTimeout(() => { if ($("#ficha").classList.contains("abierto") && sel.id === id && boton.isConnected) { fichaVuelo = null; cerrarCapa($("#ficha")); } }, 760);
+    }
   } else if (e.target.closest("[data-guia]")) abrirGuia();
   else if (o) abrirFicha(o.dataset.otro);
 });
+
+(() => {
+  const vis = $("#ficha-visor");
+  const ficha = $("#ficha");
+  const apuntar = (x, y) => {
+    const r = vis.getBoundingClientRect();
+    vis.style.setProperty("--zx", (Math.max(0, Math.min(1, (x - r.left) / r.width)) * 100).toFixed(1) + "%");
+    vis.style.setProperty("--zy", (Math.max(0, Math.min(1, (y - r.top) / r.height)) * 100).toFixed(1) + "%");
+  };
+  if (finoPuntero) {
+    vis.addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || ficha.classList.contains("volando")) return; apuntar(e.clientX, e.clientY); vis.classList.add("lupa"); });
+    vis.addEventListener("pointerleave", () => vis.classList.remove("lupa"));
+  }
+  let toque = 0;
+  vis.addEventListener("touchend", e => {
+    if (e.changedTouches.length !== 1 || arrastre.activo) return;
+    const ahora = Date.now();
+    const t = e.changedTouches[0];
+    if (ahora - toque < 320) {
+      e.preventDefault();
+      toque = 0;
+      if (vis.classList.contains("lupa")) vis.classList.remove("lupa");
+      else { apuntar(t.clientX, t.clientY); vis.classList.add("lupa"); }
+    } else toque = ahora;
+  }, { passive: false });
+  vis.addEventListener("touchmove", e => {
+    if (!vis.classList.contains("lupa") || e.touches.length !== 1) return;
+    e.preventDefault();
+    apuntar(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+
+  const arrastre = { activo: false, posible: false, decidido: false, y0: 0, x0: 0, dy: 0, muestras: [] };
+  const movil = () => matchMedia("(max-width: 860px)").matches;
+  ficha.addEventListener("touchstart", e => {
+    arrastre.posible = false;
+    if (!movil() || !ficha.classList.contains("abierto") || e.touches.length !== 1) return;
+    if (e.target.closest(".ficha-visor.lupa, input, textarea, select, .sugeridos-lista")) return;
+    const t = e.touches[0];
+    Object.assign(arrastre, { posible: ficha.scrollTop <= 0, decidido: false, activo: false, y0: t.clientY, x0: t.clientX, dy: 0, muestras: [[t.clientY, e.timeStamp]] });
+  }, { passive: true });
+  ficha.addEventListener("touchmove", e => {
+    if (!arrastre.posible) return;
+    const t = e.touches[0];
+    const dy = t.clientY - arrastre.y0, dx = t.clientX - arrastre.x0;
+    if (!arrastre.decidido) {
+      if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+      arrastre.decidido = true;
+      arrastre.activo = dy > 0 && Math.abs(dy) > Math.abs(dx) && ficha.scrollTop <= 0;
+      if (!arrastre.activo) { arrastre.posible = false; return; }
+      cortarVuelo();
+      ficha.classList.add("arrastrando");
+    }
+    e.preventDefault();
+    arrastre.dy = Math.max(0, dy);
+    ficha.style.transform = `translateY(${arrastre.dy.toFixed(1)}px)`;
+    $("#fondo").style.opacity = String(1 - Math.min(1, arrastre.dy / Math.max(1, ficha.offsetHeight)) * 0.85);
+    arrastre.muestras.push([t.clientY, e.timeStamp]);
+    if (arrastre.muestras.length > 6) arrastre.muestras.shift();
+  }, { passive: false });
+  const soltar = () => {
+    if (!arrastre.activo) { arrastre.posible = false; return; }
+    arrastre.activo = arrastre.posible = false;
+    const m = arrastre.muestras;
+    const [ya, ta] = m[0], [yb, tb] = m[m.length - 1];
+    const v = tb > ta ? (yb - ya) / (tb - ta) : 0;
+    ficha.classList.remove("arrastrando");
+    ficha.classList.add("soltando");
+    clearTimeout(ficha._suelta);
+    ficha._suelta = setTimeout(() => ficha.classList.remove("soltando"), 420);
+    $("#fondo").style.opacity = "";
+    if (arrastre.dy > Math.min(160, ficha.offsetHeight * 0.25) || v > 0.55) {
+      fichaVuelo = null;
+      ficha.classList.remove("sin-salto", "volando");
+      ficha.style.transform = "";
+      cerrarCapa(ficha);
+    } else ficha.style.transform = "";
+  };
+  ficha.addEventListener("touchend", soltar);
+  ficha.addEventListener("touchcancel", soltar);
+})();
 
 function abrirGuia() {
   $("#guia-tabla").innerHTML = `<thead><tr><th>Producto</th><th>Talla</th><th>Medida</th></tr></thead><tbody>${CMB.guia.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td><td>${esc(c)}</td></tr>`).join("")}</tbody>`;
@@ -1648,7 +1818,7 @@ function letrasTitulo() {
   let n = 0;
   const partir = cont => {
     [...cont.childNodes].forEach(nodo => {
-      if (nodo.nodeType === 1 && nodo.classList.contains("rotador")) { nodo.classList.add("letra"); nodo.style.setProperty("--i", n++); return; }
+      if (nodo.nodeType === 1 && nodo.classList.contains("rotador")) { const act = nodo.querySelector(".rot-palabra.actual"); if (act) partir(act); return; }
       if (nodo.nodeType === 1) { partir(nodo); return; }
       if (nodo.nodeType !== 3) return;
       const frag = document.createDocumentFragment();
