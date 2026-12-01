@@ -590,13 +590,17 @@ a.calif { text-decoration: none; }
 .calif-cab { display: flex; align-items: center; gap: var(--s3); }
 .calif-cab img { width: 44px; height: 44px; border-radius: 8px; background: var(--foto); }
 .calif-item .btn { justify-self: start; }
-.poner-estrellas { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
+.poner-estrellas { display: inline-flex; gap: 0; margin-left: -5px; }
+.poner-estrellas label { padding: 5px; }
 .poner-estrellas label { cursor: pointer; color: #cfd3e2; transition: color 120ms var(--ease-out), transform 120ms var(--ease-out); }
 .poner-estrellas label:active { transform: scale(0.9); }
 .poner-estrellas svg { width: 30px; height: 30px; display: block; }
-.poner-estrellas label:has(input:checked), .poner-estrellas label:has(input:checked) ~ label { color: #e7a83c; }
+.poner-estrellas label:has(input:checked), .poner-estrellas label:has(~ label input:checked) { color: #e7a83c; }
+.poner-estrellas label:has(input:checked) svg { animation: estrella-si 360ms var(--ease-out); }
+@keyframes estrella-si { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .poner-estrellas label:has(input:checked) svg { animation: none; } }
 .poner-estrellas label:has(input:focus-visible) { outline: 3px solid var(--rosa); outline-offset: 2px; border-radius: 6px; }
-@media (hover: hover) and (pointer: fine) { .poner-estrellas label:hover, .poner-estrellas label:hover ~ label { color: #f0c26f; } }
+@media (hover: hover) and (pointer: fine) { .poner-estrellas:has(label:hover) label { color: #cfd3e2; } .poner-estrellas:has(label:hover) label:hover, .poner-estrellas:has(label:hover) label:has(~ label:hover) { color: #f0c26f; } }
 
 
 .portada { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: 100svh; background: var(--carbon); color: #fff; overflow: hidden; }
