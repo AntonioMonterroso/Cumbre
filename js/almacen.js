@@ -141,9 +141,16 @@ window.CMB = (() => {
     return null;
   }
 
+  const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function claveNueva() {
+    const b = new Uint32Array(4);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < 4; i++) b[i] = Math.floor(Math.random() * 1e9);
+    return [...b].map(n => LETRAS[n % LETRAS.length]).join("");
+  }
   function cargar() {
     S = leer() || sembrar();
     if (!S.resenas) S.resenas = [];
+    for (const p of S.pedidos) if (!p.clave) p.clave = claveNueva();
     S.ajustes = { ...copia(D.ajustes), ...S.ajustes };
     vencer();
     escribir(false);
@@ -255,7 +262,7 @@ window.CMB = (() => {
     for (const it of items) apartar(producto(it.id), it, 1);
     S.seq++;
     const ped = {
-      codigo: "CMB-" + S.seq, t: ahora(), estado: "recibido",
+      codigo: "CMB-" + S.seq, clave: claveNueva(), t: ahora(), estado: "recibido",
       eventos: [{ e: "recibido", t: ahora(), quien: "Cliente" }],
       cliente, entrega,
       items: calc.lineas.map(l => ({ id: l.id, nombre: l.nombre, color: l.color, talla: l.talla, cant: l.cant, precio: l.precio })),
@@ -273,6 +280,19 @@ window.CMB = (() => {
     const p = pedido(codigo);
     if (!p) return null;
     return soloDigitos(p.cliente.tel).slice(-8) === soloDigitos(tel).slice(-8) ? p : null;
+  }
+
+  const seguimiento = p => p.codigo + "-" + p.clave;
+  function porSeguimiento(txt) {
+    const m = String(txt || "").toUpperCase().replace(/\s+/g, "").match(/^(CMB-?\d+)-?([A-Z0-9]{4})$/);
+    if (!m) return null;
+    const p = pedido(m[1].replace(/^CMB-?/, "CMB-"));
+    return p && p.clave === m[2] ? p : null;
+  }
+  function pedidosDeTel(tel) {
+    const d = soloDigitos(tel).slice(-8);
+    if (d.length < 8) return [];
+    return S.pedidos.filter(p => soloDigitos(p.cliente.tel).slice(-8) === d).sort((a, b) => b.t - a.t);
   }
 
   function adjuntarComprobante(codigo, img, ocr) {
@@ -414,7 +434,7 @@ window.CMB = (() => {
     get movimientos() { return S.movimientos; },
     get resenas() { return S.resenas || []; },
     categorias: D.categorias, estados: D.estados, guia: D.tallasGuia, kitIds: D.kit,
-    on, producto, precioDe, disponible, totalDisponible, llave, calcular, pedir, pedido, buscarPedido,
+    on, producto, precioDe, disponible, totalDisponible, llave, calcular, pedir, pedido, buscarPedido, seguimiento, porSeguimiento, pedidosDeTel,
     adjuntarComprobante, cambiarEstado, guardarProducto, nuevoId, ajustarStock, guardarCupon, quitarCupon,
     guardarAjustes, restablecer, vence, agregarResena, resenaEstado, resenasDe, promedio, contraPermitida: z => contraPermitida(S.ajustes, z), fmt, Q, estadoN, estadoCorto, hexDe, waUrl, esc, recargar: () => { S = leer() || S; }
   };

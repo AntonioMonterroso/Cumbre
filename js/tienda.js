@@ -181,6 +181,7 @@ function abrirCapa(el, { fondo = true, alCerrar } = {}) {
   capas.push({ el, alCerrar, foco: document.activeElement });
   el.classList.add("abierto");
   el.setAttribute("aria-hidden", "false");
+  if (el.classList.contains("cajon") && !reducir) { el.classList.add("entrando"); clearTimeout(el._entra); el._entra = setTimeout(() => el.classList.remove("entrando"), 900); }
   if (fondo) $("#fondo").classList.add("abierto");
   document.body.classList.add("bloqueado");
   if (lenis) lenis.stop();
@@ -295,7 +296,7 @@ function agregar(id, color, talla, cant = 1, silencio = false, origen = null) {
   if (x) x.cant += cant; else carrito.push({ id, color, talla, cant });
   guardarCarrito();
   if (origen) volar(origen);
-  if (!silencio) aviso(`<b>${esc(p.nombre)}</b> en tu carrito`, { img: imagenDe(p, color), accion: "Ver carrito", fn: abrirCarrito });
+  if (!silencio) aviso(`<b>${esc(p.nombre)}</b> en tu canasta`, { img: imagenDe(p, color), accion: "Ver canasta", fn: abrirCarrito });
   return true;
 }
 
@@ -446,7 +447,7 @@ function htmlRapida(p) {
   const libre = t => p.colores.find(c => CMB.disponible(p, c.n, t) - enCarrito(p.id, c.n, t) > 0);
   if (p.tallas.length === 1) {
     const c = libre(p.tallas[0]);
-    return c ? `<div class="rapida"><button type="button" class="rapida-una" data-rap="${p.id}" data-talla="${esc(p.tallas[0])}" data-color="${esc(c.n)}">${ico("bolsa")} Agregar · ${Q(p.precio)}</button></div>` : "";
+    return c ? `<div class="rapida"><button type="button" class="rapida-una" data-rap="${p.id}" data-talla="${esc(p.tallas[0])}" data-color="${esc(c.n)}">${ico("canasta")} Agregar · ${Q(p.precio)}</button></div>` : "";
   }
   return `<div class="rapida"><span>${p.precioTalla ? "Agrega tu peso" : "Agrega tu talla"}</span><div class="rapida-tallas">${p.tallas.map(t => { const c = libre(t); return `<button type="button" ${c ? `data-rap="${p.id}" data-talla="${esc(t)}" data-color="${esc(c.n)}"` : "disabled"} aria-label="Agregar talla ${esc(t)}">${esc(t)}</button>`; }).join("")}</div></div>`;
 }
@@ -623,10 +624,10 @@ function pintarFicha() {
       <div class="tallas-op">${p.tallas.map(t => { const d = CMB.disponible(p, sel.color, t); return `<button class="talla" data-talla="${esc(t)}" aria-pressed="${t === sel.talla}" ${d ? "" : "disabled"} aria-label="${esc(t)}${d ? "" : ", agotada"}">${esc(t)}</button>`; }).join("")}</div>
     </div>`}
     ${calc && !unica ? `<details class="calc-talla" ${calcAbierta ? "open" : ""}><summary>¿Cuál es mi talla?</summary><div class="campo"><label for="calc-v">${calc.etiqueta}</label><div class="cupon"><input class="entrada-texto" id="calc-v" inputmode="decimal" placeholder="${calc.ejemplo}" style="min-height:42px"><button class="btn claro chico" type="button" data-calc>Calcular</button></div><span class="cupon-msg" id="calc-r"></span></div></details>` : ""}
-    <span class="existencia ${hay <= 0 ? "pocas" : hay <= 3 ? "pocas" : "hay"}">${hay <= 0 ? (CMB.disponible(p, sel.color, sel.talla) ? "Ya tienes todas las disponibles en tu carrito" : "Agotado en esta combinación") : hay <= 3 ? `Quedan ${hay}. Apártala hoy.` : "Disponible para envío inmediato"}</span>
+    <span class="existencia ${hay <= 0 ? "pocas" : hay <= 3 ? "pocas" : "hay"}">${hay <= 0 ? (CMB.disponible(p, sel.color, sel.talla) ? "Ya tienes todas las disponibles en tu canasta" : "Agotado en esta combinación") : hay <= 3 ? `Quedan ${hay}. Apártala hoy.` : "Disponible para envío inmediato"}</span>
     <div class="comprar">
       <div class="cantidad" aria-label="Cantidad"><button data-cant="-1" aria-label="Menos">−</button><span class="num">${sel.cant}</span><button data-cant="1" aria-label="Más">+</button></div>
-      <button class="btn oscuro" id="ficha-agregar" ${hay <= 0 ? "disabled" : ""} data-enfoque>${ico("bolsa")} Agregar · ${Q(precio * sel.cant)}</button>
+      <button class="btn oscuro" id="ficha-agregar" ${hay <= 0 ? "disabled" : ""} data-enfoque>${ico("canasta")} Agregar · ${Q(precio * sel.cant)}</button>
       <button class="btn-icono fav-ficha" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">${ico("corazon")}</button>
     </div>
     <div class="datos-ficha">
@@ -664,7 +665,7 @@ $("#ficha-info").addEventListener("click", e => {
   if (lk) {
     let n = 0;
     lk.dataset.look.split(",").forEach(id => { const x = CMB.producto(id); const v = x && primeraVariante(x); if (v && agregar(id, v.color, v.talla, 1, true)) n++; });
-    if (n) aviso(`Agregaste ${n} piezas para completar el look.`, { accion: "Ver carrito", fn: () => { cerrarCapa($("#ficha")); abrirCarrito(); } });
+    if (n) aviso(`Agregaste ${n} piezas para completar el look.`, { accion: "Ver canasta", fn: () => { cerrarCapa($("#ficha")); abrirCarrito(); } });
     return;
   }
   if (e.target.closest("[data-calc]")) {
@@ -726,14 +727,19 @@ function pintarCarrito() {
   const pie = $("#carrito-pie");
   carrito = carrito.filter(x => CMB.producto(x.id));
   if (!carrito.length) {
-    cuerpo.innerHTML = `<div class="carrito-vacio">${ico("bolsa", 'style="width:40px;height:40px"')}<strong>Tu carrito está vacío</strong><span>Empieza por lo que más usas.</span><button class="btn oscuro" data-cerrar data-ir="#tienda">Ver la tienda</button></div>`;
+    cuerpo.innerHTML = `<div class="carrito-vacio">${ico("canasta", 'style="width:40px;height:40px"')}<strong>Tu canasta está vacío</strong><span>Empieza por lo que más usas.</span><button class="btn oscuro" data-cerrar data-ir="#tienda">Ver la tienda</button></div>`;
     pie.innerHTML = "";
     pie.style.display = "none";
     return;
   }
   pie.style.display = "";
   const calc = CMB.calcular(carrito, null, cupon);
-  cuerpo.innerHTML = htmlKitAviso(calc) + calc.lineas.map((l, i) => {
+  const meta = CMB.ajustes.envioGratis || 0;
+  const pct = meta ? Math.min(100, Math.round((calc.neto / meta) * 100)) : 100;
+  const piezas = carrito.reduce((a, x) => a + x.cant, 0);
+  cuerpo.innerHTML = `<ol class="flujo" aria-label="Pasos de tu compra"><li class="actual" aria-current="step"><i>1</i>Canasta</li><li><i>2</i>Tus datos</li><li><i>3</i>Entrega</li><li><i>4</i>Pago</li></ol>
+    <div class="envio-meta ${calc.faltaGratis > 0 ? "" : "lista"}"><div class="envio-txt">${ico("camion")}<span>${calc.faltaGratis > 0 ? `Te faltan <b>${Q(calc.faltaGratis)}</b> para el envío gratis` : `<b>Tu envío va gratis</b> a todo Guatemala`}</span></div><div class="envio-barra" role="progressbar" aria-label="Avance al envío gratis" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="--pct:${pct}%"></span></div></div>
+    <p class="canasta-cuenta">${piezas} ${piezas === 1 ? "pieza" : "piezas"} en tu canasta</p>` + htmlKitAviso(calc) + calc.lineas.map((l, i) => {
     const p = CMB.producto(l.id);
     return `<div class="fila-c">
       <img src="${imagenDe(p, l.color)}" alt="">
@@ -743,7 +749,7 @@ function pintarCarrito() {
     </div>`;
   }).join("") + htmlSugeridos();
   pie.innerHTML = `
-    <div class="campo"><label for="cupon-carrito">Cupón</label><div class="cupon"><input class="entrada-texto" id="cupon-carrito" value="${esc(cupon)}" autocomplete="off" style="text-transform:uppercase;min-height:42px"><button class="btn claro chico" id="aplicar-cupon">Aplicar</button></div><span class="cupon-msg ${calc.cupon.ok ? "ok" : cupon ? "mal" : ""}">${esc(calc.cupon.msg)}</span></div>
+    <details class="cupon-plegable" ${cupon ? "open" : ""}><summary>${ico("cupones")} <span>${calc.cupon.ok ? "Cupón " + esc(cupon.toUpperCase()) + " aplicado" : "¿Tienes un cupón?"}</span></summary><div class="campo"><label for="cupon-carrito">Cupón</label><div class="cupon"><input class="entrada-texto" id="cupon-carrito" value="${esc(cupon)}" autocomplete="off" style="text-transform:uppercase;min-height:42px"><button class="btn claro chico" id="aplicar-cupon">Aplicar</button></div><span class="cupon-msg ${calc.cupon.ok ? "ok" : cupon ? "mal" : ""}">${esc(calc.cupon.msg)}</span></div></details>
     <div class="resumen">
       <div><span>Subtotal</span><span>${Q(calc.subtotal)}</span></div>
       ${calc.kit.monto ? `<div class="verde"><span>Kit CUMBRE (−${calc.kit.pct} %)</span><span>−${Q(calc.kit.monto)}</span></div>` : ""}
@@ -751,8 +757,8 @@ function pintarCarrito() {
       <div><span>Envío</span><span>${calc.faltaGratis > 0 ? "Se calcula en el pago" : "Gratis"}</span></div>
       <div class="total"><span>Total estimado</span><span>${Q(calc.neto)}</span></div>
     </div>
-    ${calc.faltaGratis > 0 ? `<small style="color:var(--suave)">Te faltan ${Q(calc.faltaGratis)} para el envío gratis.</small>` : ""}
-    <button class="btn ancho-total" id="continuar">Continuar ${ico("flecha")}</button>`;
+    <button class="btn ancho-total brilla" id="continuar">${ico("candado")} Continuar a tus datos <svg class="icono flecha-btn"><use href="#i-flecha"/></svg></button>
+    <ul class="confianza" aria-label="Compra segura"><li>${ico("escudo")}<span>No pagas nada hasta confirmar</span></li><li>${ico("reloj")}<span>Tus tallas se apartan ${CMB.ajustes.apartadoHoras} h</span></li><li>${ico("cambio")}<span>Cambio de talla en 15 días</span></li></ul>`;
   $$("img[data-src-p]", cuerpo).forEach(img => { const x = CMB.producto(img.dataset.srcP); img.src = imagenDe(x, x.colores[0].n); });
 }
 function htmlSugeridos() {
@@ -791,11 +797,11 @@ $("#carrito").addEventListener("keydown", e => { if (e.target.id === "cupon-carr
 
 function pintarKit() {
   const cats = new Set(carrito.map(x => (CMB.producto(x.id) || {}).cat));
-  $("#pasos-kit").innerHTML = CMB.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="paso-num num">0${i + 1}</span><span class="check" aria-label="${cats.has(c.id) ? "Listo" : "Falta"}">${ico("check", 'style="width:16px;height:16px"')}</span><span class="paso-txt"><b>${esc(c.nombre)}</b><small>${cats.has(c.id) ? "Ya está en tu carrito" : esc(c.frase)}</small></span></div>`).join("");
+  $("#pasos-kit").innerHTML = CMB.categorias.map((c, i) => `<div class="paso-kit ${cats.has(c.id) ? "hecho" : ""}"><span class="paso-num num">0${i + 1}</span><span class="check" aria-label="${cats.has(c.id) ? "Listo" : "Falta"}">${ico("check", 'style="width:16px;height:16px"')}</span><span class="paso-txt"><b>${esc(c.nombre)}</b><small>${cats.has(c.id) ? "Ya está en tu canasta" : esc(c.frase)}</small></span></div>`).join("");
   const calc = CMB.calcular(carrito, null, "");
   const k = calc.kit;
   $("#kit-pct-t").textContent = CMB.ajustes.kitPct + " %";
-  $("#kit-mensaje").innerHTML = !carrito.length ? "Tu carrito está vacío. Empieza por cualquier categoría."
+  $("#kit-mensaje").innerHTML = !carrito.length ? "Tu canasta está vacío. Empieza por cualquier categoría."
     : k.aplica ? `Kit completo: te ahorras <em>${Q(k.monto)}</em>.`
     : `Llevas ${k.cats.length} de ${CMB.ajustes.kitMin}. Agrega ${k.faltan === 1 ? "una categoría más" : k.faltan + " categorías más"} y ahorras <em>${k.pct} %</em>.`;
 }
@@ -945,7 +951,7 @@ $("#confirmar").addEventListener("click", () => {
   b.disabled = false;
   if (r.error) { aviso(esc(r.error), { tipo: "mal", ms: 5000 }); return; }
   pago.pedido = r.pedido;
-  guardarLocal("cumbre.ultimo", { codigo: r.pedido.codigo, tel: pago.datos.tel });
+  recordar(r.pedido);
   carrito = [];
   cupon = "";
   guardarCarrito();
@@ -1145,6 +1151,7 @@ function pintarListoContra(ped) {
     <h2>Pedido confirmado</h2>
     <span class="codigo">${ped.codigo}</span>
     <p style="margin:0;color:var(--suave);max-width:44ch">Te escribimos por WhatsApp para coordinar la entrega. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> en efectivo cuando te llegue.</p>
+    ${htmlOtroCel(ped, true)}
     <div class="navegacion-pago" style="justify-content:center">
       <button class="btn claro" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button>
       <a class="btn claro" href="${CMB.waUrl(mensajeWa(ped))}" target="_blank" rel="noopener">${ico("chat")} Avisar por WhatsApp</a>
@@ -1152,7 +1159,8 @@ function pintarListoContra(ped) {
     </div>
   </div>`;
   $("#pasos").querySelectorAll("li").forEach(li => { li.classList.remove("actual"); li.classList.add("hecho"); });
-  $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirMiPedido(ped.codigo, ped.cliente.tel); };
+  pintarQRs($("#paso-transferir"));
+  $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirPedido(ped); };
 }
 
 function pintarListo(ped, subido) {
@@ -1160,8 +1168,9 @@ function pintarListo(ped, subido) {
     <span class="sello">${ico(subido ? "check" : "reloj", 'style="width:34px;height:34px"')}</span>
     <h2>${subido ? "Recibimos tu comprobante" : "Tu pedido está apartado"}</h2>
     <span class="codigo">${ped.codigo}</span>
-    <p style="margin:0;color:var(--suave);max-width:44ch">${subido ? "Lo revisamos y te avisamos por WhatsApp cuando el pago esté aprobado. Puedes ver el avance en «Mi pedido»." : `Tienes ${CMB.ajustes.apartadoHoras} horas para transferir. Cuando tengas el comprobante, súbelo en «Mi pedido» con tu código y teléfono.`}</p>
+    <p style="margin:0;color:var(--suave);max-width:44ch">${subido ? "Lo revisamos y te avisamos por WhatsApp cuando el pago esté aprobado. Puedes ver el avance en «Mi pedido»." : `Tienes ${CMB.ajustes.apartadoHoras} horas para transferir. Cuando tengas el comprobante, súbelo en «Mis pedidos»: el paquete de arriba.`}</p>
     ${subido ? "" : htmlVence(ped)}
+    ${htmlOtroCel(ped, true)}
     <div class="navegacion-pago" style="justify-content:center">
       ${subido ? `<button class="btn claro" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button>` : ""}
       <a class="btn claro" href="${CMB.waUrl(mensajeWa(ped))}" target="_blank" rel="noopener">${ico("chat")} Avisar por WhatsApp</a>
@@ -1169,17 +1178,133 @@ function pintarListo(ped, subido) {
     </div>
   </div>`;
   $("#pasos").querySelectorAll("li").forEach(li => { li.classList.remove("actual"); li.classList.add("hecho"); });
-  $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirMiPedido(ped.codigo, ped.cliente.tel); };
+  pintarQRs($("#paso-transferir"));
+  $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirPedido(ped); };
 }
 
 let miPedido = null;
-function abrirMiPedido(codigo, tel) {
+let mios = leerLocal("cumbre.mios", []);
+(() => {
+  const u = leerLocal("cumbre.ultimo", null);
+  if (u) { const p = CMB.buscarPedido(u.codigo, u.tel); if (p && !mios.includes(CMB.seguimiento(p))) mios.unshift(CMB.seguimiento(p)); try { localStorage.removeItem("cumbre.ultimo"); } catch (e) {} guardarLocal("cumbre.mios", mios); }
+})();
+const ACTIVOS = new Set(["recibido", "revision", "pagado", "preparando", "enviado"]);
+function misPedidos() { return mios.map(s => CMB.porSeguimiento(s)).filter(Boolean); }
+function recordar(p) {
+  const s = CMB.seguimiento(p);
+  mios = [s, ...mios.filter(x => x !== s)].slice(0, 30);
+  guardarLocal("cumbre.mios", mios);
+  pintarPuntoPedidos();
+}
+function olvidar(s) {
+  mios = mios.filter(x => x !== s);
+  guardarLocal("cumbre.mios", mios);
+  pintarPuntoPedidos();
+  pintarMisPedidos();
+}
+function pintarPuntoPedidos() {
+  const n = misPedidos().filter(p => ACTIVOS.has(p.estado)).length;
+  $("#punto-ped").hidden = !n;
+  $("#abrir-pedidos").setAttribute("aria-label", n ? `Mis pedidos, ${n} en curso` : "Mis pedidos");
+}
+const fechaCorta = t => new Date(t).toLocaleDateString("es-GT", { day: "numeric", month: "short" });
+function filaPedido(p, quitar) {
+  const s = CMB.seguimiento(p);
+  const piezas = p.items.reduce((a, i) => a + i.cant, 0);
+  return `<div class="ped-fila"><button type="button" class="ped-abrir" data-abrir-ped="${s}"><span class="ped-ico">${ico("paquete")}</span><span class="ped-info"><b>${p.codigo}</b><small>${fechaCorta(p.t)} · ${piezas} ${piezas === 1 ? "pieza" : "piezas"}</small></span><span class="ped-der"><i class="chip-e" data-e="${p.estado}">${esc(CMB.estadoN(p.estado))}</i><b>${Q(p.total)}</b></span></button>${quitar ? `<button type="button" class="quitar" data-olvidar="${s}" aria-label="Quitar ${p.codigo} de este dispositivo">${ico("x")}</button>` : ""}</div>`;
+}
+function pintarMisPedidos() {
   CMB.recargar();
-  const p = CMB.buscarPedido(codigo, tel);
-  if (!p) return false;
-  miPedido = { codigo: p.codigo, tel };
+  const lista = misPedidos();
+  $("#mped-lista").innerHTML = lista.length
+    ? `<p class="mped-nota">${ico("candado")} Guardados en este dispositivo. Nadie más los ve aquí.</p>${lista.map(p => filaPedido(p, true)).join("")}`
+    : `<div class="carrito-vacio">${ico("paquete", 'style="width:40px;height:40px"')}<strong>Aún no hay pedidos aquí</strong><span>Cuando compres desde este dispositivo, tu pedido queda guardado y lo sigues con un toque.</span></div>`;
+}
+let modoBusca = "codigo";
+$("#mispedidos").addEventListener("click", e => {
+  const a = e.target.closest("[data-abrir-ped]");
+  const o = e.target.closest("[data-olvidar]");
+  const m = e.target.closest("[data-modo]");
+  if (a) { const p = CMB.porSeguimiento(a.dataset.abrirPed); if (p) abrirPedido(p); }
+  if (o) { olvidar(o.dataset.olvidar); aviso("Lo quitamos de este dispositivo. El pedido sigue activo."); }
+  if (m) {
+    modoBusca = m.dataset.modo;
+    $$("#mispedidos [data-modo]").forEach(b => b.setAttribute("aria-selected", String(b === m)));
+    const tel = modoBusca === "tel";
+    $("#bp-etq").textContent = tel ? "Teléfono con el que compraste" : "Código de seguimiento";
+    const i = $("#bp-dato");
+    i.value = "";
+    i.placeholder = tel ? "5555 1234" : "CMB-1048-K7QM";
+    i.inputMode = tel ? "tel" : "text";
+    i.autocapitalize = tel ? "off" : "characters";
+    $("#bp-msg").textContent = "";
+    $("#bp-res").innerHTML = "";
+    i.focus();
+  }
+});
+$("#bp-forma").addEventListener("submit", e => {
+  e.preventDefault();
+  CMB.recargar();
+  const v = $("#bp-dato").value.trim();
+  const msg = $("#bp-msg");
+  msg.textContent = "";
+  $("#bp-res").innerHTML = "";
+  if (modoBusca === "codigo") {
+    const p = CMB.porSeguimiento(v);
+    if (!p) { msg.textContent = "Ese código no coincide. Revisa que lleve las 4 letras del final."; return; }
+    $("#bp-dato").value = "";
+    recordar(p);
+    pintarMisPedidos();
+    abrirPedido(p);
+    return;
+  }
+  const ps = CMB.pedidosDeTel(v);
+  if (!ps.length) { msg.textContent = "No hay pedidos con ese teléfono. Escribe los 8 dígitos."; return; }
+  $("#bp-res").innerHTML = `<p class="mped-nota">Encontramos ${ps.length} ${ps.length === 1 ? "pedido" : "pedidos"}. Al abrirlo queda guardado aquí.</p>` + ps.map(p => filaPedido(p, false)).join("");
+});
+$("#abrir-pedidos").addEventListener("click", () => { pintarMisPedidos(); abrirCapa($("#mispedidos")); });
+
+let qrListo = null;
+function cargarQR() {
+  if (window.qrcode) return Promise.resolve();
+  if (!qrListo) qrListo = new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+  return qrListo;
+}
+function enlacePedido(p) { return location.origin + location.pathname + "?pedido=" + CMB.seguimiento(p); }
+function pintarQRs(raiz) {
+  const cajas = $$("[data-qr]", raiz);
+  if (!cajas.length) return;
+  cargarQR().then(() => cajas.forEach(c => {
+    const q = window.qrcode(0, "M");
+    q.addData(c.dataset.qr);
+    q.make();
+    const n = q.getModuleCount();
+    let d = "";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k} ${r}h1v1h-1z`;
+    c.innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="Código QR del pedido" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#0a0f1f"/></svg>`;
+  })).catch(() => cajas.forEach(c => { c.innerHTML = `<span class="qr-falla">Sin conexión para el QR. Usa el código.</span>`; }));
+}
+function htmlOtroCel(p, abierto) {
+  const s = CMB.seguimiento(p);
+  const url = enlacePedido(p);
+  return `<details class="otro-cel" ${abierto ? "open" : ""}><summary>${ico("qr")} <span>Síguelo desde otro celular</span></summary><div class="otro-cel-in"><div class="qr" data-qr="${esc(url)}"></div><div class="otro-cel-txt"><span>Código de seguimiento</span><b class="num">${s}</b><div class="fila-botones"><button class="btn claro chico" type="button" data-copiar="${s}">Copiar</button><button class="btn claro chico" type="button" data-copiar-enlace="${esc(url)}">Copiar enlace</button></div><small>Escanéalo con la cámara de otro teléfono o escribe el código en «Mis pedidos».</small></div></div></details>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-copiar-enlace]");
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copiarEnlace); b.textContent = "Enlace copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1400); } catch (er) { aviso("No se pudo copiar. Mantén presionado el código.", { tipo: "mal" }); }
+});
+function abrirPedido(p) {
+  miPedido = { codigo: p.codigo, tel: p.cliente.tel };
+  recordar(p);
   pintarMiPedido();
   abrirCapa($("#mipedido"));
+}
+function abrirMiPedido(codigo, tel) {
+  CMB.recargar();
+  const p = CMB.porSeguimiento(codigo) || CMB.buscarPedido(codigo, tel);
+  if (!p) return false;
+  abrirPedido(p);
   return true;
 }
 function pintarMiPedido() {
@@ -1209,8 +1334,11 @@ function pintarMiPedido() {
     ${contra && !fin && p.estado !== "entregado" ? `<p class="aviso-kit">${ico("billete")} Pagas ${Q(p.total)} en efectivo al recibir.</p>` : ""}
     ${p.estado === "recibido" && !contra ? htmlTicket(p) + htmlVence(p) + `<div style="height:var(--s4)"></div>` + htmlSubir(p) : ""}
     ${p.estado === "entregado" ? htmlCalificar(p) : ""}
+    ${htmlOtroCel(p, false)}
     <div class="navegacion-pago" style="margin-top:var(--s5)"><button class="btn claro" type="button" data-resumen="${p.codigo}">${ico("descargar")} Resumen PDF</button><a class="btn claro" href="${CMB.waUrl(mensajeWa(p))}" target="_blank" rel="noopener">${ico("chat")} WhatsApp</a><button class="btn oscuro" data-cerrar>Listo</button></div>`;
   if (p.estado === "recibido" && !contra) activarSubir($("#mipedido"), p, () => { aviso("Comprobante enviado. Lo revisamos y te avisamos."); pintarMiPedido(); });
+  const det = $("#mipedido .otro-cel");
+  if (det) det.addEventListener("toggle", () => { if (det.open) pintarQRs(det); }, { once: true });
 }
 function htmlCalificar(p) {
   const ids = [...new Set(p.items.map(i => i.id))];
@@ -1241,7 +1369,7 @@ $("#mipedido").addEventListener("submit", e => {
 $("#forma-consulta").addEventListener("submit", e => {
   e.preventDefault();
   const ok = abrirMiPedido($("#c-codigo").value, $("#c-tel").value);
-  $("#c-msg").textContent = ok ? "" : "No encontramos un pedido con ese código y teléfono.";
+  $("#c-msg").textContent = ok ? "" : "No lo encontramos. Usa el código de seguimiento completo (CMB-1048-K7QM) o tu código con el teléfono.";
 });
 
 CMB.on(info => {
@@ -1253,6 +1381,8 @@ CMB.on(info => {
   }
   if (info.tipo === "resena") { pintarRejilla(); if ($("#ficha").classList.contains("abierto")) pintarFicha(); }
   if (info.tipo === "ajustes" || info.tipo === "todo") iniciarOferta();
+  pintarPuntoPedidos();
+  if ($("#mispedidos").classList.contains("abierto")) pintarMisPedidos();
   if (info.tipo === "producto" || info.tipo === "stock" || info.tipo === "ajustes" || info.tipo === "todo") {
     pintarCategorias();
     pintarTienda();
@@ -1294,7 +1424,7 @@ $("#agregar-kit").addEventListener("click", () => {
   const its = kitItems();
   let n = 0;
   its.forEach(x => { if (agregar(x.id, x.color, x.talla, 1, true)) n++; });
-  if (n) aviso(`Agregaste ${n} piezas de tu kit.`, { accion: "Ver carrito", fn: abrirCarrito });
+  if (n) aviso(`Agregaste ${n} piezas de tu kit.`, { accion: "Ver canasta", fn: abrirCarrito });
 });
 
 function iniciarLenis() {
@@ -1347,11 +1477,13 @@ const PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
 function cargarFotosPortada() {
   $$(".capa-foto img[data-src]").forEach(im => { im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.removeAttribute("data-src"); im.removeAttribute("data-srcset"); });
 }
-function cambiarFoto(i) {
+let fotoN = 0;
+function cambiarFoto() {
   const fotos = $$(".capa-foto img");
   if (fotos.length < 2) return;
-  const n = fotos[i % fotos.length];
-  if (!n.complete || !n.naturalWidth) return;
+  let n = null;
+  for (let k = 1; k <= fotos.length; k++) { const c = fotos[(fotoN + k) % fotos.length]; if (c.complete && c.naturalWidth) { n = c; fotoN = (fotoN + k) % fotos.length; break; } }
+  if (!n) return;
   fotos.forEach(f => f.classList.toggle("activa", f === n));
 }
 function rotarPalabra() {
@@ -1368,7 +1500,7 @@ function rotarPalabra() {
     vieja.classList.add("sale");
     vieja.classList.remove("actual");
     nueva.classList.add("actual");
-    cambiarFoto(i);
+    cambiarFoto();
     setTimeout(() => vieja.classList.remove("sale"), 600);
   }, 2800);
 }
@@ -1498,3 +1630,13 @@ pintarContador();
 pintarKit();
 pintarTicketKit();
 entrada();
+pintarPuntoPedidos();
+(() => {
+  const u = new URL(location.href);
+  const sg = u.searchParams.get("pedido");
+  if (!sg) return;
+  u.searchParams.delete("pedido");
+  history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
+  const p = CMB.porSeguimiento(sg);
+  if (p) setTimeout(() => abrirPedido(p), 900); else aviso("Ese enlace de pedido no es válido o ya no existe.", { tipo: "mal", ms: 5000 });
+})();
