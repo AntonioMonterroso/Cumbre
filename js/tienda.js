@@ -571,18 +571,18 @@ function pintarRejilla() {
   const lv = $("#limpiar-vacio");
   if (lv) lv.onclick = () => $("#limpiar").click();
 }
-function chispas(el) {
+function chispas(el, k = 1) {
   if (reducir || !el) return;
   const r = el.getBoundingClientRect();
   if (!r.width) return;
   const caja = document.createElement("span");
   caja.className = "chispas";
   caja.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
-  const n = 9;
+  const n = Math.round(9 * Math.min(k, 1.6));
   for (let i = 0; i < n; i++) {
     const s = document.createElement("i");
     const ang = (i / n) * Math.PI * 2 - Math.PI / 2 + (Math.random() - 0.5) * 0.35;
-    const d0 = 9, d1 = 24 + Math.random() * 12;
+    const d0 = 9 * k, d1 = (24 + Math.random() * 12) * k;
     const x0 = Math.cos(ang) * d0, y0 = Math.sin(ang) * d0, x1 = Math.cos(ang) * d1, y1 = Math.sin(ang) * d1;
     caja.append(s);
     s.animate([
@@ -1307,7 +1307,7 @@ function pintarKit() {
   const calc = CMB.calcular(carrito, null, "");
   const k = calc.kit;
   $("#kit-pct-t").textContent = CMB.ajustes.kitPct + " %";
-  $("#kit-mensaje").innerHTML = !carrito.length ? "Tu canasta está vacío. Empieza por cualquier categoría."
+  $("#kit-mensaje").innerHTML = !carrito.length ? "Tu canasta está vacía. Empieza por cualquier categoría."
     : k.aplica ? `Kit completo: te ahorras <em>${Q(k.monto)}</em>.`
     : `Llevas ${k.cats.length} de ${CMB.ajustes.kitMin}. Agrega ${k.faltan === 1 ? "una categoría más" : k.faltan + " categorías más"} y ahorras <em>${k.pct} %</em>.`;
 }
@@ -1328,6 +1328,8 @@ function abrirPago() {
   llenarMunis(d.muni);
   pago.zona = d.zona || sugerirZona();
   pintarZonas();
+  Object.keys(reglasCampo).forEach(id => { marcar(id, ""); revisarCampo(id); });
+  pago.paso = 1;
   irPaso(1);
   abrirCapa($("#pago"), { fondo: false });
 }
@@ -1340,7 +1342,7 @@ function sugerirZona() {
   if (d === "Guatemala") return m === "Guatemala" ? "capital" : "depto";
   return d ? "pais" : "capital";
 }
-$("#f-depto").addEventListener("change", () => { llenarMunis(); if (pago.zona !== "tienda") { pago.zona = sugerirZona(); pintarZonas(); } });
+$("#f-depto").addEventListener("change", () => { llenarMunis(); revisarCampo("f-muni"); if (pago.zona !== "tienda") { pago.zona = sugerirZona(); pintarZonas(); } });
 $("#f-muni").addEventListener("change", () => { if (pago.zona !== "tienda") { pago.zona = sugerirZona(); pintarZonas(); } });
 
 function pintarZonas() {
@@ -1349,10 +1351,16 @@ function pintarZonas() {
     const gratis = z.id !== "tienda" && CMB.ajustes.envioGratis && calc.neto >= CMB.ajustes.envioGratis;
     return `<label class="zona"><input type="radio" name="zona" value="${z.id}" ${pago.zona === z.id ? "checked" : ""}><span><b>${esc(z.nombre)}</b><small>${esc(z.dias)}</small></span><span class="monto">${z.precio === 0 ? "Sin costo" : gratis ? `<s style="color:var(--suave);font-weight:500">${Q(z.precio)}</s> Gratis` : Q(z.precio)}</span></label>`;
   }).join("");
-  $("#direccion").style.display = pago.zona === "tienda" ? "none" : "";
+  mostrarDireccion();
   pintarResumenPago();
 }
-$("#zonas").addEventListener("change", e => { pago.zona = e.target.value; pintarZonas(); });
+function mostrarDireccion() {
+  const d = $("#direccion"), ver = pago.zona !== "tienda";
+  const antes = d.style.display !== "none";
+  d.style.display = ver ? "" : "none";
+  if (ver && !antes && !reducir && $("#pago").classList.contains("abierto")) d.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: SUAVE });
+}
+$("#zonas").addEventListener("change", e => { pago.zona = e.target.value; mostrarDireccion(); pintarResumenPago(); });
 
 function pintarMetodos() {
   const ok = CMB.contraPermitida(pago.zona);
@@ -1362,29 +1370,56 @@ function pintarMetodos() {
   $("#metodos").innerHTML = `
     <label class="zona"><input type="radio" name="metodo" value="transferencia" ${pago.metodo === "transferencia" ? "checked" : ""}><span><b>${ico("banco", 'style="width:16px;height:16px;vertical-align:-3px"')} Transferencia bancaria</b><small>Apartamos tus tallas ${CMB.ajustes.apartadoHoras} horas mientras pagas</small></span><span class="monto">Sin recargo</span></label>
     ${c.activo ? `<label class="zona ${ok ? "" : "apagada"}"><input type="radio" name="metodo" value="contra" ${pago.metodo === "contra" ? "checked" : ""} ${ok ? "" : "disabled"}><span><b>${ico("billete", 'style="width:16px;height:16px;vertical-align:-3px"')} Contra entrega</b><small>${ok ? "Pagas en efectivo cuando te llega" : "Solo para " + esc(zonasC || "algunas zonas")}</small></span><span class="monto">${Number(c.recargo) ? "+ " + Q(c.recargo) : "Sin recargo"}</span></label>` : ""}`;
-  $("#nota-metodo").innerHTML = pago.metodo === "contra" ? "Te confirmamos por WhatsApp antes de enviarlo. Ten el monto exacto a mano, por favor." : `Al confirmar apartamos tus tallas por <b>${CMB.ajustes.apartadoHoras} horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.`;
-  $("#confirmar").textContent = pago.metodo === "contra" ? "Confirmar pedido" : "Confirmar y apartar";
+  notaMetodo();
   pintarResumenPago();
 }
-$("#metodos").addEventListener("change", e => { pago.metodo = e.target.value; pintarMetodos(); });
+function notaMetodo(animar = false) {
+  const nota = $("#nota-metodo");
+  nota.innerHTML = pago.metodo === "contra" ? "Te confirmamos por WhatsApp antes de enviarlo. Ten el monto exacto a mano, por favor." : `Al confirmar apartamos tus tallas por <b>${CMB.ajustes.apartadoHoras} horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.`;
+  const b = $("#confirmar");
+  if (!b.classList.contains("procesando") && !b.classList.contains("hecho")) b.textContent = pago.metodo === "contra" ? "Confirmar pedido" : "Confirmar y apartar";
+  if (animar && !reducir) nota.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: SUAVE });
+}
+$("#metodos").addEventListener("change", e => { pago.metodo = e.target.value; notaMetodo(true); pintarResumenPago(); });
 
 function pintarResumenPago() {
   const calc = CMB.calcular(itemsPago(), pago.paso >= 2 ? pago.zona : null, cupon, pago.paso >= 3 ? pago.metodo : null);
   const items = pago.pedido ? pago.pedido.items : calc.lineas;
   $("#mini-items").innerHTML = items.map(l => { const p = CMB.producto(l.id); return `<div class="mini-item"><img src="${p ? imagenDe(p, l.color) : placeholder}" alt=""><span>${esc(l.nombre)}<small>${esc(l.color)}${l.talla !== "Única" ? " · " + esc(l.talla) : ""} · ${l.cant} u.</small></span><b class="num">${Q(l.precio * l.cant)}</b></div>`; }).join("");
   const r = pago.pedido || { subtotal: calc.subtotal, kit: calc.kit.monto, descCupon: calc.cupon.monto, envio: calc.envio, recargo: calc.recargo, total: calc.total, cupon: calc.cupon.ok ? cupon : "" };
-  $("#resumen-pago").innerHTML = `
-    <div><span>Subtotal</span><span>${Q(r.subtotal)}</span></div>
-    ${r.kit ? `<div class="verde"><span>Kit CUMBRE</span><span>−${Q(r.kit)}</span></div>` : ""}
-    ${r.descCupon ? `<div class="verde"><span>Cupón ${esc(r.cupon)}</span><span>−${Q(r.descCupon)}</span></div>` : ""}
-    <div><span>Envío</span><span>${pago.paso < 2 && !pago.pedido ? "Siguiente paso" : r.envio ? Q(r.envio) : "Sin costo"}</span></div>
-    ${r.recargo ? `<div><span>Contra entrega</span><span>${Q(r.recargo)}</span></div>` : ""}
-    <div class="total"><span>Total</span><span>${Q(pago.pedido ? r.total : pago.paso < 2 ? calc.neto : calc.total)}</span></div>`;
+  const caja = $("#resumen-pago");
+  const vivo = $("#pago").classList.contains("abierto") && caja.firstElementChild;
+  const antes = {};
+  $$("[data-m]", caja).forEach(el => { antes[el.dataset.m] = el.dataset.monto === "" ? null : Number(el.dataset.monto); });
+  const celda = (m, v, txt) => `<span data-m="${m}" data-monto="${v == null ? "" : v}">${txt == null ? montoTxt(v) : txt}</span>`;
+  const sinEnvio = pago.paso < 2 && !pago.pedido;
+  const total = pago.pedido ? r.total : pago.paso < 2 ? calc.neto : calc.total;
+  caja.innerHTML = `
+    <div><span>Subtotal</span>${celda("sub", r.subtotal)}</div>
+    ${r.kit ? `<div class="verde"><span>Kit CUMBRE</span>${celda("kit", -r.kit)}</div>` : ""}
+    ${r.descCupon ? `<div class="verde"><span>Cupón ${esc(r.cupon)}</span>${celda("cup", -r.descCupon)}</div>` : ""}
+    <div><span>Envío</span>${sinEnvio ? celda("env", null, "Siguiente paso") : r.envio ? celda("env", r.envio) : celda("env", null, "Sin costo")}</div>
+    ${r.recargo ? `<div><span>Contra entrega</span>${celda("rec", r.recargo)}</div>` : ""}
+    <div class="total"><span>Total</span>${celda("total", total)}</div>`;
+  if (!vivo) return;
+  $$("[data-m]", caja).forEach(el => {
+    const m = el.dataset.m, v = el.dataset.monto === "" ? null : Number(el.dataset.monto);
+    if (!(m in antes)) { el.parentElement.classList.add("fila-nueva"); return; }
+    if (v != null && antes[m] != null && antes[m] !== v) contarMonto(el, antes[m], v);
+    else if (v !== antes[m] && !reducir) el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: SUAVE });
+    if (m === "total" && antes[m] !== v) el.parentElement.classList.add("cambia");
+  });
 }
 
 function irPaso(n) {
+  const antes = pago.paso;
   pago.paso = n;
-  $$("#pago-pasos .pago-paso").forEach(el => el.classList.toggle("activo", Number(el.dataset.paso) === n));
+  const pasos = $("#pago-pasos");
+  pasos.style.setProperty("--dx", n > antes ? "32px" : n < antes ? "-32px" : "0px");
+  pasos.style.setProperty("--dy", n === antes ? "12px" : "0px");
+  $$(".pago-paso", pasos).forEach(el => el.classList.remove("activo"));
+  void pasos.offsetWidth;
+  $$(".pago-paso", pasos).forEach(el => el.classList.toggle("activo", Number(el.dataset.paso) === n));
   $$("#pasos li").forEach(li => { const p = Number(li.dataset.p); li.classList.toggle("actual", p === Math.min(n, 3)); li.classList.toggle("hecho", p < n); });
   $("#pago-volver").style.visibility = n === 1 || n === 4 ? "hidden" : "visible";
   pintarResumenPago();
@@ -1394,14 +1429,40 @@ $$("[data-atras]").forEach(b => b.addEventListener("click", () => irPaso(pago.pa
 $("#pago-volver").addEventListener("click", () => irPaso(pago.paso - 1));
 $("#pago-cerrar").addEventListener("click", () => cerrarCapa($("#pago")));
 
+function sacudir(el) {
+  if (reducir || !el) return;
+  el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(2px)" }, { transform: "translateX(0)" }], { duration: 380, easing: "linear" });
+}
 function marcar(id, msg) {
-  const c = $("#" + id).closest(".campo");
+  const el = $("#" + id), c = el.closest(".campo");
   c.classList.toggle("mal", !!msg);
   const e = $(".error", c);
   if (e) e.textContent = msg || "";
+  if (msg) sacudir(el);
   return !msg;
 }
 const digitos = s => s.replace(/\D/g, "");
+const reglasCampo = {
+  "f-nombre": v => v.trim().length >= 3,
+  "f-tel": v => digitos(v).length >= 8,
+  "f-correo": v => !!v.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()),
+  "f-depto": v => !!v,
+  "f-muni": v => !!v,
+  "f-dir": v => v.trim().length >= 5
+};
+function revisarCampo(id) {
+  const el = $("#" + id), c = el.closest(".campo");
+  const bien = reglasCampo[id](el.value);
+  c.classList.toggle("bien", bien);
+  if (c.classList.contains("mal") && (bien || (id === "f-correo" && !el.value.trim()))) marcar(id, "");
+}
+Object.keys(reglasCampo).forEach(id => {
+  const el = $("#" + id), c = el.closest(".campo");
+  c.classList.add("vivo");
+  c.insertAdjacentHTML("beforeend", `<span class="campo-check" aria-hidden="true">${ico("check")}</span>`);
+  el.addEventListener("input", () => revisarCampo(id));
+  el.addEventListener("change", () => revisarCampo(id));
+});
 $('[data-paso="1"]').addEventListener("submit", e => {
   e.preventDefault();
   const n = $("#f-nombre").value.trim(), t = $("#f-tel").value.trim(), c = $("#f-correo").value.trim();
@@ -1436,8 +1497,9 @@ function aplicarCuponPago() {
   guardarLocal("cumbre.cupon", cupon);
   const calc = CMB.calcular(itemsPago(), pago.zona, cupon);
   const m = $("#cupon-msg-pago");
-  m.textContent = calc.cupon.msg;
+  m.innerHTML = calc.cupon.ok ? `<span class="ok-check verde">${ico("check")}</span>${esc(calc.cupon.msg)}` : esc(calc.cupon.msg);
   m.className = "cupon-msg " + (calc.cupon.ok ? "ok" : cupon ? "mal" : "");
+  if (!calc.cupon.ok && cupon) sacudir($("#f-cupon"));
   pintarResumenPago();
   pintarCarrito();
 }
@@ -1446,6 +1508,7 @@ $("#f-cupon").addEventListener("keydown", e => { if (e.key === "Enter") { e.prev
 
 $("#confirmar").addEventListener("click", () => {
   const b = $("#confirmar");
+  if (b.disabled) return;
   b.disabled = true;
   const r = CMB.pedir({
     cliente: { nombre: pago.datos.nombre, tel: pago.datos.tel, correo: pago.datos.correo },
@@ -1454,16 +1517,38 @@ $("#confirmar").addEventListener("click", () => {
     cupon,
     metodo: pago.metodo
   });
-  b.disabled = false;
-  if (r.error) { aviso(esc(r.error), { tipo: "mal", ms: 5000 }); return; }
+  if (r.error) { b.disabled = false; aviso(esc(r.error), { tipo: "mal", ms: 5000 }); return; }
   pago.pedido = r.pedido;
   recordar(r.pedido);
   carrito = [];
   cupon = "";
   guardarCarrito();
-  if (r.pedido.metodo === "contra") pintarListoContra(r.pedido); else pintarTransferir();
-  irPaso(4);
+  b.style.width = b.offsetWidth + "px";
+  b.classList.add("procesando");
+  b.innerHTML = `<span class="ruedita" aria-hidden="true"></span><span class="solo-lector">Confirmando tu pedido</span>`;
+  const fin = () => {
+    b.classList.remove("procesando", "hecho");
+    b.style.width = "";
+    b.disabled = false;
+    notaMetodo();
+    if (r.pedido.metodo === "contra") pintarListoContra(r.pedido); else pintarTransferir();
+    irPaso(4);
+  };
+  setTimeout(() => {
+    b.classList.replace("procesando", "hecho");
+    b.innerHTML = `<span class="ok-check">${ico("check")}</span><span class="solo-lector">Pedido confirmado</span>`;
+    setTimeout(fin, reducir ? 200 : 560);
+  }, reducir ? 250 : 720);
 });
+function codigoVivo(c) {
+  return `<span class="solo-lector">${c}</span><span class="letras" aria-hidden="true">${[...c].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join("")}</span>`;
+}
+function selloListo(raiz, dibuja) {
+  const s = $(".sello", raiz);
+  if (!s) return;
+  s.classList.toggle("dibuja", dibuja);
+  if (dibuja) setTimeout(() => chispas(s, 2.2), 520);
+}
 
 function filaCopiar(etq, valor, copiable = true) {
   return `<div class="fila-t"><span>${etq}</span><b>${esc(valor)}${copiable ? `<button class="copiar" data-copiar="${esc(valor)}">Copiar</button>` : ""}</b></div>`;
@@ -1498,7 +1583,7 @@ function pintarTransferir() {
   $("#paso-transferir").innerHTML = `
     <div class="tarjeta-blanca">
       <span class="antetitulo" style="color:var(--rosa-osc)">Pedido apartado</span>
-      <h2>Tu código es <span class="codigo">${ped.codigo}</span></h2>
+      <h2>Tu código es <span class="codigo">${codigoVivo(ped.codigo)}</span></h2>
       <p style="margin:0;color:var(--suave)">Tus tallas quedan apartadas ${CMB.ajustes.apartadoHoras} horas. Haz la transferencia con el código en la descripción y sube el comprobante.</p>
       ${htmlTicket(ped)}
       ${htmlVence(ped)}
@@ -1507,12 +1592,20 @@ function pintarTransferir() {
     <div class="navegacion-pago"><button class="btn claro" type="button" id="luego">Lo subo después</button></div>`;
   activarSubir($("#paso-transferir"), ped, () => pintarListo(ped, true));
   $("#luego").onclick = () => pintarListo(ped, false);
+  const g = $("#paso-transferir .ticket .grande");
+  if (g && !reducir) { g.textContent = montoTxt(0); setTimeout(() => contarMonto(g, 0, ped.total, 900), 860); }
 }
 
 document.addEventListener("click", async e => {
   const c = e.target.closest("[data-copiar]");
   if (!c) return;
-  try { await navigator.clipboard.writeText(c.dataset.copiar); c.textContent = "Copiado"; setTimeout(() => { c.textContent = "Copiar"; }, 1400); }
+  try {
+    await navigator.clipboard.writeText(c.dataset.copiar);
+    clearTimeout(c._t);
+    c.innerHTML = `${ico("check")}Copiado`;
+    c.classList.add("hecho");
+    c._t = setTimeout(() => { c.textContent = "Copiar"; c.classList.remove("hecho"); }, 1400);
+  }
   catch (err) { aviso("No se pudo copiar. Mantén presionado el texto.", { tipo: "mal" }); }
 });
 
@@ -1543,22 +1636,26 @@ function activarSubir(raiz, ped, alEnviar) {
 
   async function leer(archivo) {
     if (archivo.size > 12e6) { aviso("El archivo es muy pesado. Prueba con una captura de pantalla.", { tipo: "mal" }); return; }
-    lectura.innerHTML = `<div class="lectura"><span>Leyendo el comprobante…</span><div class="progreso"><i style="--p:0.05"></i></div></div>`;
+    lectura.innerHTML = `<div class="lectura"><span role="status">Abriendo el comprobante…</span><div class="progreso"><i style="--p:0.05"></i></div></div>`;
     let img;
     try { img = await achicar(archivo); } catch (err) { lectura.innerHTML = `<p class="cupon-msg mal">No pudimos abrir ese archivo. Prueba con una foto.</p>`; return; }
+    lectura.innerHTML = `<div class="vista-comp escaneando"><div class="comp-foto"><img src="${img.dataUrl}" alt="Tu comprobante"><i class="escaner" aria-hidden="true"></i></div><div class="lectura"><span role="status">Leyendo el comprobante…</span><div class="progreso"><i style="--p:0.05"></i></div></div></div>`;
     let r = null;
+    const inicio = performance.now();
     try {
       r = await CMB_OCR.leer(img.blob, ped.total, p => { const i = $(".progreso i", lectura); if (i) i.style.setProperty("--p", Math.max(0.05, p)); });
     } catch (err) { r = null; }
+    const falta = reducir ? 0 : 1500 - (performance.now() - inicio);
+    if (falta > 0) await new Promise(ok => setTimeout(ok, falta));
     const coincide = r && r.monto != null && Math.abs(r.monto - ped.total) < 0.01;
-    lectura.innerHTML = `<div class="vista-comp">
-      <img src="${img.dataUrl}" alt="Tu comprobante">
+    lectura.innerHTML = `<div class="vista-comp leido">
+      <div class="comp-foto"><img src="${img.dataUrl}" alt="Tu comprobante"></div>
       <div class="lectura">
-        ${r ? `<div><span>Banco</span><b>${esc(r.banco || "No se leyó")}</b></div>
-        <div><span>Monto</span><b class="${coincide ? "ok" : "mal"}">${r.monto != null ? Q(r.monto) : "No se leyó"} ${coincide ? "✓" : ""}</b></div>
-        <div><span>Referencia</span><b>${esc(r.referencia || "No se leyó")}</b></div>
-        <div><span>Fecha</span><b>${esc(r.fecha || "No se leyó")}</b></div>` : `<div><span>No pudimos leerlo solo, pero lo revisamos a mano.</span></div>`}
-        ${r && !coincide && r.monto != null ? `<p class="cupon-msg mal" style="margin:6px 0 0">El monto no coincide con ${Q(ped.total)}. Revísalo antes de enviar.</p>` : ""}
+        ${r ? `<div class="lee" style="--i:0"><span>Banco</span><b>${esc(r.banco || "No se leyó")}</b></div>
+        <div class="lee" style="--i:1"><span>Monto</span><b class="${coincide ? "ok" : "mal"}">${r.monto != null ? Q(r.monto) : "No se leyó"}${coincide ? `<span class="ok-check verde">${ico("check")}</span><span class="solo-lector">Coincide</span>` : ""}</b></div>
+        <div class="lee" style="--i:2"><span>Referencia</span><b>${esc(r.referencia || "No se leyó")}</b></div>
+        <div class="lee" style="--i:3"><span>Fecha</span><b>${esc(r.fecha || "No se leyó")}</b></div>` : `<div class="lee" style="--i:0"><span>No pudimos leerlo solo, pero lo revisamos a mano.</span></div>`}
+        ${r && !coincide && r.monto != null ? `<p class="cupon-msg mal lee" style="margin:6px 0 0;--i:4">El monto no coincide con ${Q(ped.total)}. Revísalo antes de enviar.</p>` : ""}
       </div>
     </div>
     <div class="navegacion-pago" style="margin-top:var(--s4)"><button class="btn claro chico" type="button" data-otra>Escoger otra</button><button class="btn" type="button" data-enviar>Enviar comprobante</button></div>`;
@@ -1655,7 +1752,7 @@ function pintarListoContra(ped) {
   $("#paso-transferir").innerHTML = `<div class="tarjeta-blanca listo-pedido">
     <span class="sello">${ico("check", 'style="width:34px;height:34px"')}</span>
     <h2>Pedido confirmado</h2>
-    <span class="codigo">${ped.codigo}</span>
+    <span class="codigo">${codigoVivo(ped.codigo)}</span>
     <p style="margin:0;color:var(--suave);max-width:44ch">Te escribimos por WhatsApp para coordinar la entrega. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> en efectivo cuando te llegue.</p>
     ${htmlOtroCel(ped, true)}
     <div class="navegacion-pago" style="justify-content:center">
@@ -1666,6 +1763,7 @@ function pintarListoContra(ped) {
   </div>`;
   $("#pasos").querySelectorAll("li").forEach(li => { li.classList.remove("actual"); li.classList.add("hecho"); });
   pintarQRs($("#paso-transferir"));
+  selloListo($("#paso-transferir"), true);
   $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirPedido(ped); };
 }
 
@@ -1673,7 +1771,7 @@ function pintarListo(ped, subido) {
   $("#paso-transferir").innerHTML = `<div class="tarjeta-blanca listo-pedido">
     <span class="sello">${ico(subido ? "check" : "reloj", 'style="width:34px;height:34px"')}</span>
     <h2>${subido ? "Recibimos tu comprobante" : "Tu pedido está apartado"}</h2>
-    <span class="codigo">${ped.codigo}</span>
+    <span class="codigo">${codigoVivo(ped.codigo)}</span>
     <p style="margin:0;color:var(--suave);max-width:44ch">${subido ? "Lo revisamos y te avisamos por WhatsApp cuando el pago esté aprobado. Puedes ver el avance en «Mi pedido»." : `Tienes ${CMB.ajustes.apartadoHoras} horas para transferir. Cuando tengas el comprobante, súbelo en «Mis pedidos»: el paquete de arriba.`}</p>
     ${subido ? "" : htmlVence(ped)}
     ${htmlOtroCel(ped, true)}
@@ -1685,6 +1783,7 @@ function pintarListo(ped, subido) {
   </div>`;
   $("#pasos").querySelectorAll("li").forEach(li => { li.classList.remove("actual"); li.classList.add("hecho"); });
   pintarQRs($("#paso-transferir"));
+  selloListo($("#paso-transferir"), subido);
   $("#ver-mio").onclick = () => { cerrarCapa($("#pago")); abrirPedido(ped); };
 }
 
