@@ -1105,3 +1105,33 @@ a.calif { text-decoration: none; }
   .ficha { overscroll-behavior: contain; }
   .ficha::before { content: ""; position: absolute; left: 50%; top: 8px; z-index: 4; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 4px rgba(10, 15, 31, 0.3); pointer-events: none; }
 }
+
+.envio-barra span { width: 100%; clip-path: inset(0 var(--pct, 100%) 0 0 round 999px); transition: none; }
+.envio-meta { position: relative; overflow: hidden; }
+.envio-meta.celebra::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; pointer-events: none; background: linear-gradient(105deg, rgba(127, 211, 164, 0) 0%, rgba(127, 211, 164, 0.28) 45%, rgba(255, 255, 255, 0.7) 50%, rgba(127, 211, 164, 0.28) 55%, rgba(127, 211, 164, 0) 100%); transform: translateX(-110%); animation: celebra-brillo 900ms var(--ease-in-out) both; }
+@keyframes celebra-brillo { to { transform: translateX(190%); } }
+@keyframes celebra-pop { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+.envio-meta.celebra { animation: celebra-pop 520ms var(--ease-out); }
+.envio-meta.celebra .envio-txt .icono { animation: latido 520ms var(--ease-out) 120ms; }
+
+.fila-env { position: relative; }
+.fila-env > .fila-c { position: relative; z-index: 1; }
+.fila-env.nueva::after { content: ""; position: absolute; inset: 4px -8px; z-index: 0; border-radius: 16px; background: rgba(246, 166, 200, 0.3); box-shadow: 0 0 0 1.5px rgba(246, 166, 200, 0.75); pointer-events: none; opacity: 0; }
+@keyframes nueva-brillo { 0% { opacity: 0; transform: scale(0.97); } 25% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .fila-env.nueva::after { animation: nueva-brillo 2000ms var(--ease-out) 380ms; } }
+@media (prefers-reduced-motion: reduce) { .fila-env.nueva::after { animation: ficha-item-suave 1600ms var(--ease-out) 200ms reverse; } }
+.fila-env .num { display: inline-block; }
+.fila-env .cantidad { overflow: hidden; }
+.fila-env.saliendo { pointer-events: none; }
+.quitar-fondo { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .fila-env { overflow: hidden; touch-action: pan-y; }
+  .fila-env > .fila-c { transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .fila-env.moviendo > .fila-c { transition: none; }
+  .quitar-fondo { position: absolute; top: 8px; bottom: 8px; right: 0; z-index: 0; width: 88px; display: grid; place-content: center; justify-items: center; gap: 4px; border: 0; border-radius: 14px; background: var(--rojo); color: #fff; font-size: 12px; font-weight: 800; opacity: var(--rev, 0); transform: translateX(calc((1 - var(--rev, 0)) * 16px)); }
+  .fila-env:not(.moviendo) .quitar-fondo { transition: opacity 260ms var(--ease-out), transform 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .quitar-fondo:active { transform: scale(0.97); }
+  .quitar-fondo .icono { width: 18px; height: 18px; }
+  .fila-env.abierta > .fila-c { pointer-events: none; }
+  .fila-env.abierta > .fila-c .cantidad, .fila-env.abierta > .fila-c .quitar { pointer-events: auto; }
+}
