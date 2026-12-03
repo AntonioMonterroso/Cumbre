@@ -1077,7 +1077,7 @@ function abrirGuia() {
 $("#pie-guia").addEventListener("click", abrirGuia);
 
 function abrirCarrito() { pintarCarrito({ abriendo: true }); abrirCapa($("#carrito")); }
-deslizarFilas();
+deslizarFilas($("#carrito-cuerpo"));
 $("#abrir-carrito").addEventListener("click", abrirCarrito);
 
 function htmlKitAviso(calc) {
@@ -1186,15 +1186,15 @@ function quitarFila(idx, fila, desliz = false) {
   $(".quitar-fondo", fila)?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: SUAVE, fill: "forwards" });
   a.onfinish = fuera;
 }
-function deslizarFilas() {
+function deslizarFilas(cuerpo, permitir = null) {
   if (finoPuntero) return;
-  const cuerpo = $("#carrito-cuerpo");
   let g = null;
   const cerrarOtras = menos => $$(".fila-env.abierta", cuerpo).forEach(f => { if (f === menos) return; f.classList.remove("abierta"); $(".fila-c", f).style.transform = ""; });
   cuerpo.addEventListener("pointerdown", e => {
     if (e.pointerType === "mouse") return;
     const f = e.target.closest(".fila-env");
-    if (!f || f.classList.contains("saliendo") || e.target.closest("button, a, input")) { if (!e.target.closest(".quitar-fondo")) cerrarOtras(null); return; }
+    const boton = e.target.closest("button, a, input");
+    if (!f || f.classList.contains("saliendo") || (boton && !(permitir && boton.matches(permitir)))) { if (!e.target.closest(".quitar-fondo")) cerrarOtras(null); return; }
     cerrarOtras(f);
     g = { f, fc: $(".fila-c", f), x0: e.clientX, y0: e.clientY, base: f.classList.contains("abierta") ? -96 : 0, dx: 0, decidido: false, activo: false, t0: e.timeStamp, id: e.pointerId };
   });
@@ -1218,6 +1218,7 @@ function deslizarFilas() {
     g = null;
     if (!h.activo) { if (h.base && !h.decidido) { h.f.classList.remove("abierta"); h.fc.style.transform = ""; h.f.style.setProperty("--rev", "0"); } return; }
     h.f.classList.remove("moviendo");
+    cuerpo._sinClic = performance.now();
     const v = (h.dx - h.base) / Math.max(1, e.timeStamp - h.t0);
     if (h.dx < -48 || v < -0.5) { h.f.classList.add("abierta"); h.fc.style.transform = "translateX(-96px)"; h.f.style.setProperty("--rev", "1"); }
     else { h.f.classList.remove("abierta"); h.fc.style.transform = ""; h.f.style.setProperty("--rev", "0"); }
@@ -1805,18 +1806,78 @@ function olvidar(s) {
   mios = mios.filter(x => x !== s);
   guardarLocal("cumbre.mios", mios);
   pintarPuntoPedidos();
-  pintarMisPedidos();
+}
+let brillaPed = null;
+function medirPeds() {
+  const caja = $("#mped-lista");
+  if (!$("#mispedidos").classList.contains("abierto")) return null;
+  const base = caja.getBoundingClientRect().top;
+  const filas = new Map();
+  $$(".ped-env", caja).forEach(f => filas.set(f.dataset.ped, { top: f.getBoundingClientRect().top - base, e: $(".chip-e", f).dataset.e }));
+  return { filas, vacio: !filas.size };
+}
+function vivirPeds(antes) {
+  const caja = $("#mped-lista");
+  const filas = $$(".ped-env", caja);
+  if (brillaPed) { const f = filas.find(x => x.dataset.ped === brillaPed); if (f) f.classList.add("nueva"); brillaPed = null; }
+  if (!antes || reducir) return;
+  const entra = (el, d = 0) => el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: d, easing: SUAVE, fill: "backwards" });
+  if (antes.vacio !== !filas.length) { [...caja.children].forEach((el, i) => entra(el, i * 50)); return; }
+  const base = caja.getBoundingClientRect().top;
+  filas.forEach(f => {
+    const a = antes.filas.get(f.dataset.ped);
+    if (!a) { entra(f); return; }
+    const dy = a.top - (f.getBoundingClientRect().top - base);
+    if (Math.abs(dy) > 0.5) f.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 440, easing: CURVA_VUELO });
+    const chip = $(".chip-e", f);
+    if (chip.dataset.e !== a.e) {
+      chip.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120, easing: SUAVE, fill: "backwards" });
+      $(".ped-ico", f).animate([{ transform: "scale(1)" }, { transform: "scale(1.12) rotate(-6deg)" }, { transform: "scale(1)" }], { duration: 460, easing: SUAVE });
+    }
+  });
+}
+function quitarPed(s, fila, desliz = false) {
+  if (fila && fila.classList.contains("saliendo")) return;
+  const idx = mios.indexOf(s);
+  const fuera = () => {
+    const antes = medirPeds();
+    olvidar(s);
+    pintarMisPedidos();
+    vivirPeds(antes);
+    aviso("Lo quitamos de este dispositivo. El pedido sigue activo.", { accion: "Deshacer", fn: () => {
+      const a = medirPeds();
+      mios = mios.filter(x => x !== s);
+      mios.splice(Math.max(0, Math.min(idx, mios.length)), 0, s);
+      guardarLocal("cumbre.mios", mios);
+      pintarPuntoPedidos();
+      brillaPed = s;
+      pintarMisPedidos();
+      vivirPeds(a);
+    } });
+  };
+  if (!fila || reducir) { fuera(); return; }
+  fila.classList.add("saliendo");
+  const fc = $(".fila-c", fila);
+  const desde = desliz ? getComputedStyle(fc).transform : "none";
+  const an = fc.animate([{ transform: desde === "none" ? "translateX(0px)" : desde, opacity: 1 }, { transform: "translateX(-110%)", opacity: 0 }], { duration: 280, easing: SUAVE, fill: "forwards" });
+  $(".quitar-fondo", fila)?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: SUAVE, fill: "forwards" });
+  an.finished.then(fuera, () => {});
 }
 function pintarPuntoPedidos() {
   const n = misPedidos().filter(p => ACTIVOS.has(p.estado)).length;
-  $("#punto-ped").hidden = !n;
+  const punto = $("#punto-ped");
+  const estaba = !punto.hidden;
+  punto.hidden = !n;
+  if (n && !estaba && !reducir) punto.animate([{ opacity: 0, transform: "scale(0.5)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: SUAVE });
   $("#abrir-pedidos").setAttribute("aria-label", n ? `Mis pedidos, ${n} en curso` : "Mis pedidos");
 }
 const fechaCorta = t => new Date(t).toLocaleDateString("es-GT", { day: "numeric", month: "short" });
 function filaPedido(p, quitar) {
   const s = CMB.seguimiento(p);
   const piezas = p.items.reduce((a, i) => a + i.cant, 0);
-  return `<div class="ped-fila"><button type="button" class="ped-abrir" data-abrir-ped="${s}"><span class="ped-ico">${ico("paquete")}</span><span class="ped-info"><b>${p.codigo}</b><small>${fechaCorta(p.t)} · ${piezas} ${piezas === 1 ? "pieza" : "piezas"}</small></span><span class="ped-der"><i class="chip-e" data-e="${p.estado}">${esc(CMB.estadoN(p.estado))}</i><b>${Q(p.total)}</b></span></button>${quitar ? `<button type="button" class="quitar" data-olvidar="${s}" aria-label="Quitar ${p.codigo} de este dispositivo">${ico("x")}</button>` : ""}</div>`;
+  const vivo = ACTIVOS.has(p.estado);
+  const fila = `<div class="ped-fila${quitar ? " fila-c" : ""}"><button type="button" class="ped-abrir" data-abrir-ped="${s}"><span class="ped-ico">${ico("paquete")}</span><span class="ped-info"><b>${p.codigo}</b><small>${fechaCorta(p.t)} · ${piezas} ${piezas === 1 ? "pieza" : "piezas"}</small></span><span class="ped-der"><i class="chip-e${vivo ? " vivo" : ""}" data-e="${p.estado}">${vivo ? `<span class="chip-punto" aria-hidden="true"></span>` : ""}${esc(CMB.estadoN(p.estado))}</i><b>${Q(p.total)}</b></span></button>${quitar ? `<button type="button" class="quitar" data-olvidar="${s}" aria-label="Quitar ${p.codigo} de este dispositivo">${ico("x")}</button>` : ""}</div>`;
+  return quitar ? `<div class="fila-env ped-env" data-ped="${s}"><button type="button" class="quitar-fondo" data-olvidar="${s}" tabindex="-1" aria-hidden="true">${ico("basura")}<span>Quitar</span></button>${fila}</div>` : fila;
 }
 function pintarMisPedidos() {
   CMB.recargar();
@@ -1830,14 +1891,16 @@ $("#mispedidos").addEventListener("click", e => {
   const a = e.target.closest("[data-abrir-ped]");
   const o = e.target.closest("[data-olvidar]");
   const m = e.target.closest("[data-modo]");
-  if (a) { const p = CMB.porSeguimiento(a.dataset.abrirPed); if (p) abrirPedido(p); }
-  if (o) { olvidar(o.dataset.olvidar); aviso("Lo quitamos de este dispositivo. El pedido sigue activo."); }
+  if (a && performance.now() - ($("#mped-lista")._sinClic || 0) > 400) { const p = CMB.porSeguimiento(a.dataset.abrirPed); if (p) abrirPedido(p); }
+  if (o) { const f = o.closest(".ped-env"); quitarPed(o.dataset.olvidar, f, !!(f && f.classList.contains("abierta"))); }
   if (m) {
     modoBusca = m.dataset.modo;
     $$("#mispedidos [data-modo]").forEach(b => b.setAttribute("aria-selected", String(b === m)));
     const tel = modoBusca === "tel";
     $("#bp-etq").textContent = tel ? "Teléfono con el que compraste" : "Código de seguimiento";
+    if (!reducir) $("#bp-etq").animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: SUAVE });
     const i = $("#bp-dato");
+    i.closest(".campo").classList.remove("mal");
     i.value = "";
     i.placeholder = tel ? "5555 1234" : "CMB-1048-K7QM";
     i.inputMode = tel ? "tel" : "text";
@@ -1853,21 +1916,29 @@ $("#bp-forma").addEventListener("submit", e => {
   const v = $("#bp-dato").value.trim();
   const msg = $("#bp-msg");
   msg.textContent = "";
+  $("#bp-dato").closest(".campo").classList.remove("mal");
   $("#bp-res").innerHTML = "";
+  const falla = texto => {
+    msg.textContent = texto;
+    $("#bp-dato").closest(".campo").classList.add("mal");
+    sacudir($("#bp-dato"));
+    if (!reducir) msg.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: SUAVE });
+  };
   if (modoBusca === "codigo") {
     const p = CMB.porSeguimiento(v);
-    if (!p) { msg.textContent = "Ese código no coincide. Revisa que lleve las 4 letras del final."; return; }
+    if (!p) { falla("Ese código no coincide. Revisa que lleve las 4 letras del final."); return; }
     $("#bp-dato").value = "";
-    recordar(p);
-    pintarMisPedidos();
     abrirPedido(p);
     return;
   }
   const ps = CMB.pedidosDeTel(v);
-  if (!ps.length) { msg.textContent = "No hay pedidos con ese teléfono. Escribe los 8 dígitos."; return; }
+  if (!ps.length) { falla("No hay pedidos con ese teléfono. Escribe los 8 dígitos."); return; }
   $("#bp-res").innerHTML = `<p class="mped-nota">Encontramos ${ps.length} ${ps.length === 1 ? "pedido" : "pedidos"}. Al abrirlo queda guardado aquí.</p>` + ps.map(p => filaPedido(p, false)).join("");
+  if (!reducir) [...$("#bp-res").children].forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: i * 60, easing: SUAVE, fill: "backwards" }));
 });
+$("#bp-dato").addEventListener("input", () => { $("#bp-dato").closest(".campo").classList.remove("mal"); $("#bp-msg").textContent = ""; });
 $("#abrir-pedidos").addEventListener("click", () => { pintarMisPedidos(); abrirCapa($("#mispedidos")); });
+deslizarFilas($("#mped-lista"), ".ped-abrir");
 
 let qrListo = null;
 function cargarQR() {
@@ -1887,23 +1958,46 @@ function pintarQRs(raiz) {
     let d = "";
     for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k} ${r}h1v1h-1z`;
     c.innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="Código QR del pedido" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#0a0f1f"/></svg>`;
+    if (reducir) return;
+    const sv = $("svg", c);
+    const alto = sv.getBoundingClientRect().height;
+    if (!alto) return;
+    sv.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)" }], { duration: 950, easing: SUAVE });
+    const barra = document.createElement("i");
+    barra.className = "qr-barra";
+    c.append(barra);
+    barra.animate([{ transform: "translateY(0px)", opacity: 1 }, { transform: `translateY(${alto.toFixed(1)}px)`, opacity: 1, offset: 0.8 }, { transform: `translateY(${alto.toFixed(1)}px)`, opacity: 0 }], { duration: 950, easing: SUAVE, fill: "forwards" }).onfinish = () => barra.remove();
   })).catch(() => cajas.forEach(c => { c.innerHTML = `<span class="qr-falla">Sin conexión para el QR. Usa el código.</span>`; }));
 }
 function htmlOtroCel(p, abierto) {
   const s = CMB.seguimiento(p);
   const url = enlacePedido(p);
-  return `<details class="otro-cel" ${abierto ? "open" : ""}><summary>${ico("qr")} <span>Código QR de tu pedido</span></summary><div class="otro-cel-in"><div class="qr" data-qr="${esc(url)}"></div><div class="otro-cel-txt"><span>Código de seguimiento</span><b class="num">${s}</b><div class="fila-botones"><button class="btn claro chico" type="button" data-copiar="${s}">Copiar</button><button class="btn claro chico" type="button" data-copiar-enlace="${esc(url)}">Copiar enlace</button></div><small>Escanéalo con la cámara de otro teléfono o escribe el código en «Mis pedidos».</small></div></div></details>`;
+  return `<details class="otro-cel" ${abierto ? "open" : ""}><summary>${ico("qr")} <span>Código QR de tu pedido</span></summary><div class="otro-cel-in"><div class="qr" data-qr="${esc(url)}"></div><div class="otro-cel-txt"><span>Código de seguimiento</span><b class="num">${codigoVivo(s)}</b><div class="fila-botones"><button class="btn claro chico" type="button" data-copiar="${s}">Copiar</button><button class="btn claro chico" type="button" data-copiar-enlace="${esc(url)}">Copiar enlace</button></div><small>Escanéalo con la cámara de otro teléfono o escribe el código en «Mis pedidos».</small></div></div></details>`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar-enlace]");
   if (!b) return;
-  try { await navigator.clipboard.writeText(b.dataset.copiarEnlace); b.textContent = "Enlace copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1400); } catch (er) { aviso("No se pudo copiar. Mantén presionado el código.", { tipo: "mal" }); }
+  try {
+    await navigator.clipboard.writeText(b.dataset.copiarEnlace);
+    clearTimeout(b._t);
+    b.innerHTML = `${ico("check")}Enlace copiado`;
+    b.classList.add("hecho");
+    b._t = setTimeout(() => { b.textContent = "Copiar enlace"; b.classList.remove("hecho"); }, 1400);
+  } catch (er) { aviso("No se pudo copiar. Mantén presionado el código.", { tipo: "mal" }); }
 });
 function abrirPedido(p) {
-  miPedido = { codigo: p.codigo, tel: p.cliente.tel };
+  const s = CMB.seguimiento(p);
+  const nuevo = !mios.includes(s);
+  miPedido = { codigo: p.codigo, tel: p.cliente.tel, visto: null };
   recordar(p);
   pintarMiPedido();
-  abrirCapa($("#mipedido"));
+  abrirCapa($("#mipedido"), { alCerrar: () => {
+    if (!$("#mispedidos").classList.contains("abierto")) return;
+    const antes = medirPeds();
+    if (nuevo) brillaPed = s;
+    pintarMisPedidos();
+    vivirPeds(antes);
+  } });
 }
 function abrirMiPedido(codigo, tel) {
   CMB.recargar();
@@ -1924,6 +2018,10 @@ function pintarMiPedido() {
   const cuando = e => { const ev = [...p.eventos].reverse().find(x => x.e === e); return ev ? new Date(ev.t).toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
   const pasos = fin ? [...orden.slice(0, Math.max(1, p.eventos.filter(x => orden.includes(x.e)).length)), p.estado] : orden;
   const rechazo = p.comprobante && p.comprobante.rechazado != null && p.estado === "recibido";
+  const avanza = miPedido.visto != null && miPedido.visto !== p.estado;
+  const desde = miPedido.visto == null ? 0 : avanza ? Math.max(0, pasos.indexOf(miPedido.visto)) : null;
+  miPedido.visto = p.estado;
+  const cerrada = fin || p.estado === "entregado";
   $("#mipedido").innerHTML = `
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:start">
       <div><span class="antetitulo" style="color:var(--rosa-osc)">Mi pedido</span><h2 id="mp-titulo" style="margin:6px 0 0">${p.codigo}</h2></div>
@@ -1931,10 +2029,11 @@ function pintarMiPedido() {
     </div>
     <p style="color:var(--suave);margin:4px 0 var(--s5)">${esc(p.cliente.nombre)} · ${p.items.reduce((a, i) => a + i.cant, 0)} piezas · <b style="color:var(--texto)">${Q(p.total)}</b></p>
     ${rechazo ? `<p class="aviso-kit" style="background:#fdecea;color:var(--rojo)">No pudimos validar el comprobante${p.comprobante.rechazado ? ": " + esc(p.comprobante.rechazado) : ""}. Sube uno nuevo, por favor.</p>` : ""}
-    <ol class="linea-tiempo">${pasos.map(e => {
+    <ol class="linea-tiempo${cerrada ? " cerrada" : ""}">${pasos.map((e, k) => {
       const i = orden.indexOf(e);
       const cl = (e === "cancelado" || e === "vencido") ? "cancelado" : fin ? "hecho" : i < idx ? "hecho" : i === idx ? "actual" : "";
-      return `<li class="${cl}"><i>${cl === "hecho" ? ico("check", 'style="width:14px;height:14px"') : cl === "cancelado" ? ico("x", 'style="width:14px;height:14px"') : ""}</i><span><b>${nombreE(e)}</b><small>${cuando(e) || (i > idx ? "Pendiente" : "")}${e === "enviado" && p.guia ? " · Guía " + esc(p.guia) : ""}</small></span></li>`;
+      const ya = desde == null || k < desde;
+      return `<li class="${cl}${ya ? " ya" : ""}" style="--i:${ya ? 0 : k - desde}"><i>${cl === "hecho" ? ico("check", 'style="width:14px;height:14px"') : cl === "cancelado" ? ico("x", 'style="width:14px;height:14px"') : ""}</i><span><b>${nombreE(e)}</b><small>${cuando(e) || (i > idx ? "Pendiente" : "")}${e === "enviado" && p.guia ? " · Guía " + esc(p.guia) : ""}</small></span></li>`;
     }).join("")}</ol>
     ${contra && !fin && p.estado !== "entregado" ? `<p class="aviso-kit">${ico("billete")} Pagas ${Q(p.total)} en efectivo al recibir.</p>` : ""}
     ${p.estado === "recibido" && !contra ? htmlTicket(p) + htmlVence(p) + `<div style="height:var(--s4)"></div>` + htmlSubir(p) : ""}
@@ -1944,18 +2043,25 @@ function pintarMiPedido() {
   if (p.estado === "recibido" && !contra) activarSubir($("#mipedido"), p, () => { aviso("Comprobante enviado. Lo revisamos y te avisamos."); pintarMiPedido(); });
   const det = $("#mipedido .otro-cel");
   if (det) det.addEventListener("toggle", () => { if (det.open) pintarQRs(det); }, { once: true });
+  if (avanza && !reducir) {
+    const li = $("#mipedido .linea-tiempo li.actual") || $("#mipedido .linea-tiempo li:last-child");
+    const n = li ? Number(li.style.getPropertyValue("--i")) || 0 : 0;
+    if (li) setTimeout(() => { if (li.isConnected) chispas($("i", li), p.estado === "entregado" ? 1.6 : 1.1); }, 200 * n + 360);
+  }
 }
+let resenaRecien = null;
 function htmlCalificar(p) {
   const ids = [...new Set(p.items.map(i => i.id))];
   return `<section class="calificar"><h3>¿Qué tal te fue?</h3><p>Tu reseña ayuda a otros a escoger. La publicamos después de revisarla.</p>
     ${ids.map(id => {
       const it = p.items.find(i => i.id === id);
       const ya = CMB.resenas.find(r => r.codigo === p.codigo && r.pid === id);
+      const recien = ya && resenaRecien === id;
       const pr = CMB.producto(id);
       return `<form class="calif-item" data-calificar="${id}">
         <div class="calif-cab"><img src="${pr ? imagenDe(pr, it.color) : placeholder}" alt=""><b>${esc(it.nombre)}</b></div>
-        ${ya ? `<p class="cupon-msg ok">${ya.estado === "publicada" ? "Tu reseña ya está publicada." : "Gracias. Tu reseña está en revisión."}</p>` : `
-        <div class="poner-estrellas" role="radiogroup" aria-label="Calificación">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="e" value="${n}" class="sr" ${n === 5 ? "checked" : ""}><svg aria-hidden="true"><use href="#i-estrella"/></svg><span class="sr">${n} estrellas</span></label>`).join("")}</div>
+        ${ya ? `<p class="cupon-msg ok${recien ? " recien" : ""}">${recien ? `<span class="ok-check verde">${ico("check")}</span>` : ""}${ya.estado === "publicada" ? "Tu reseña ya está publicada." : "Gracias. Tu reseña está en revisión."}</p>` : `
+        <div class="poner-estrellas" role="radiogroup" aria-label="Calificación">${[1, 2, 3, 4, 5].map(n => `<label style="--i:${n - 1}"><input type="radio" name="e" value="${n}" class="sr" ${n === 5 ? "checked" : ""}><svg aria-hidden="true"><use href="#i-estrella"/></svg><span class="sr">${n} estrellas</span></label>`).join("")}</div>
         <div class="campo"><label for="rs-${id}">Tu reseña</label><textarea class="entrada-texto" id="rs-${id}" name="t" maxlength="600" placeholder="¿Cómo te quedó? ¿Lo volverías a comprar?"></textarea></div>
         <button class="btn oscuro chico" type="submit">Enviar reseña</button>`}
       </form>`;
@@ -1968,7 +2074,20 @@ $("#mipedido").addEventListener("submit", e => {
   const est = Number((f.querySelector("input[name=e]:checked") || {}).value || 5);
   const txt = f.elements.t.value.trim();
   if (txt.length < 4) { aviso("Escribe al menos unas palabras.", { tipo: "mal" }); return; }
-  if (CMB.agregarResena({ codigo: miPedido.codigo, tel: miPedido.tel, id: f.dataset.calificar, estrellas: est, texto: txt })) { aviso("Gracias por tu reseña."); pintarMiPedido(); }
+  if (CMB.agregarResena({ codigo: miPedido.codigo, tel: miPedido.tel, id: f.dataset.calificar, estrellas: est, texto: txt })) {
+    resenaRecien = f.dataset.calificar;
+    aviso("Gracias por tu reseña.");
+    pintarMiPedido();
+    const ok = $(`#mipedido [data-calificar="${resenaRecien}"] .recien .ok-check`);
+    resenaRecien = null;
+    if (ok) setTimeout(() => { if (ok.isConnected) chispas(ok, 1.3); }, 420);
+  }
+});
+$("#mipedido").addEventListener("change", e => {
+  const r = e.target.closest(".poner-estrellas input");
+  if (!r || reducir) return;
+  const n = Number(r.value);
+  $$("label", r.closest(".poner-estrellas")).slice(0, n).forEach((l, k) => $("svg", l).animate([{ transform: "scale(1)" }, { transform: "scale(1.22) rotate(-8deg)" }, { transform: "scale(1)" }], { duration: 380, delay: k * 50, easing: SUAVE }));
 });
 
 $("#forma-consulta").addEventListener("submit", e => {
@@ -1987,7 +2106,7 @@ CMB.on(info => {
   if (info.tipo === "resena") { pintarRejilla(); if ($("#ficha").classList.contains("abierto")) pintarFicha(); }
   if (info.tipo === "ajustes" || info.tipo === "todo") iniciarOferta();
   pintarPuntoPedidos();
-  if ($("#mispedidos").classList.contains("abierto")) pintarMisPedidos();
+  if ($("#mispedidos").classList.contains("abierto")) { const a = medirPeds(); pintarMisPedidos(); vivirPeds(a); }
   if (info.tipo === "producto" || info.tipo === "stock" || info.tipo === "ajustes" || info.tipo === "todo") {
     pintarCategorias();
     pintarTienda();
