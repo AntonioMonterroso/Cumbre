@@ -471,7 +471,7 @@ function tarjeta(p) {
   return `<article class="tarjeta" data-id="${p.id}">
     <div class="tarjeta-media">
       <button class="tarjeta-foto" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img alt="${esc(p.nombre)}" src="${placeholder}" loading="lazy"><span class="insignias">${ins.join("")}</span></button>
-      <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${ico("corazon")}</button>
+      <button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar ${esc(p.nombre)} en favoritos">${icoFav()}</button>
       ${total ? htmlRapida(p) : ""}
     </div>
     ${total ? `<button class="agregar-rapido" data-rapido="${p.id}" aria-label="Agregar ${esc(p.nombre)}">${ico("mas")}</button>` : ""}
@@ -594,37 +594,130 @@ function chispas(el, k = 1) {
   document.body.append(caja);
   setTimeout(() => caja.remove(), 900);
 }
+function icoFav() { return `${ico("corazon")}<svg class="icono lleno" aria-hidden="true"><use href="#i-corazon"/></svg>`; }
+function ponerFav(id, si) { $$(`.fav[data-fav="${id}"], .fav-ficha[data-fav="${id}"]`).forEach(b => b.setAttribute("aria-pressed", String(si))); }
+function volarCorazon(origen) {
+  if (reducir || !origen || !origen.isConnected) return false;
+  const r = origen.getBoundingClientRect();
+  const boton = $("#abrir-favs");
+  const d = boton.getBoundingClientRect();
+  if (!r.width || !d.width || r.bottom < 0 || r.top > innerHeight) return false;
+  const c = document.createElement("span");
+  c.className = "vuelo-corazon";
+  c.innerHTML = ico("corazon");
+  c.style.cssText = `left:${(r.left + r.width / 2 - 14).toFixed(1)}px;top:${(r.top + r.height / 2 - 14).toFixed(1)}px`;
+  document.body.append(c);
+  const dx = d.left + d.width / 2 - (r.left + r.width / 2);
+  const dy = d.top + d.height / 2 - (r.top + r.height / 2);
+  const a = c.animate([
+    { transform: "translate(0px, 0px) scale(0.95) rotate(0deg)", opacity: 0 },
+    { transform: "translate(0px, -22px) scale(1.3) rotate(-10deg)", opacity: 1, offset: 0.2 },
+    { transform: `translate(${(dx * 0.5).toFixed(1)}px, ${(dy * 0.5 - 70).toFixed(1)}px) scale(1.05) rotate(8deg)`, opacity: 1, offset: 0.62 },
+    { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.55) rotate(0deg)`, opacity: 0.5 }
+  ], { duration: 860, easing: "cubic-bezier(0.65, 0, 0.35, 1)" });
+  const llega = () => {
+    c.remove();
+    pintarContadorFavs();
+    boton.classList.add("recibe");
+    clearTimeout(boton._t);
+    boton._t = setTimeout(() => boton.classList.remove("recibe"), 700);
+    boton.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 420, easing: SUAVE });
+  };
+  a.finished.then(llega, llega);
+  return true;
+}
+let contadorFavs = null;
+function pintarContadorFavs() {
+  const c = $("#contador-favs");
+  const n = favs.length;
+  c.textContent = n;
+  c.classList.toggle("vacio", !n);
+  if (contadorFavs != null && n > contadorFavs && !reducir) { c.classList.remove("salta"); void c.offsetWidth; c.classList.add("salta"); }
+  contadorFavs = n;
+}
 function alternarFav(id, origen = null) {
   const p = CMB.producto(id);
   const ya = favs.includes(id);
   if (!ya) chispas(origen);
   favs = ya ? favs.filter(x => x !== id) : [id, ...favs];
   guardarLocal("cumbre.favs", favs);
-  $$(`[data-fav="${id}"]`).forEach(b => {
-    b.setAttribute("aria-pressed", String(!ya));
-    if (!ya && !reducir) { b.classList.remove("late"); void b.offsetWidth; b.classList.add("late"); }
-  });
-  pintarFavs();
+  ponerFav(id, !ya);
+  if (!ya && !reducir) $$(`.fav[data-fav="${id}"], .fav-ficha[data-fav="${id}"]`).forEach(b => { b.classList.remove("late"); void b.offsetWidth; b.classList.add("late"); });
+  const volo = !ya && volarCorazon(origen);
+  pintarFavs({ contador: !volo });
   if (!ya && p) aviso(`<b>${esc(p.nombre)}</b> en favoritos`, { img: imagenDe(p, p.colores[0].n), accion: "Ver", fn: () => abrirCapa($("#favoritos")) });
 }
-function pintarFavs() {
+let brillaFav = null;
+function medirFavs() {
+  const caja = $("#favs-cuerpo");
+  if (!$("#favoritos").classList.contains("abierto")) return null;
+  const base = caja.getBoundingClientRect().top - caja.scrollTop;
+  const filas = new Map();
+  $$(".fav-env", caja).forEach(f => filas.set(f.dataset.favid, f.getBoundingClientRect().top - base));
+  return { filas, scroll: caja.scrollTop };
+}
+function vivirFavs(antes) {
+  const caja = $("#favs-cuerpo");
+  const filas = $$(".fav-env", caja);
+  if (brillaFav) { const f = filas.find(x => x.dataset.favid === brillaFav); if (f) f.classList.add("nueva"); brillaFav = null; }
+  if (!antes) return;
+  caja.scrollTop = antes.scroll;
+  if (reducir) return;
+  const entra = (el, d = 0) => el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: d, easing: SUAVE, fill: "backwards" });
+  if (!antes.filas.size !== !filas.length) { [...caja.children].forEach((el, i) => entra(el, i * 50)); return; }
+  const base = caja.getBoundingClientRect().top - caja.scrollTop;
+  filas.forEach(f => {
+    const a = antes.filas.get(f.dataset.favid);
+    if (a == null) { entra(f); return; }
+    const dy = a - (f.getBoundingClientRect().top - base);
+    if (Math.abs(dy) > 0.5) f.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 440, easing: CURVA_VUELO });
+  });
+}
+function pintarFavs({ contador = true } = {}) {
   favs = favs.filter(id => CMB.producto(id));
-  const c = $("#contador-favs");
-  c.textContent = favs.length;
-  c.classList.toggle("vacio", !favs.length);
+  if (contador) pintarContadorFavs();
+  const antes = medirFavs();
   const cuerpo = $("#favs-cuerpo");
   cuerpo.innerHTML = favs.length ? favs.map(id => {
     const p = CMB.producto(id);
     const hay = CMB.totalDisponible(p);
-    return `<div class="fila-c"><img src="${imagenDe(p, p.colores[0].n)}" alt=""><div><h3>${esc(p.nombre)}</h3><span class="detalle">${hay ? Q(p.precio) : "Agotado por ahora"}</span><div style="margin-top:8px"><button class="btn oscuro chico" data-fav-ver="${p.id}">Ver y escoger talla</button></div></div><div class="derecha"><button class="quitar" data-fav="${p.id}" aria-label="Quitar ${esc(p.nombre)} de favoritos">${ico("basura")}</button></div></div>`;
+    return `<div class="fila-env fav-env${hay ? "" : " agotado"}" data-favid="${p.id}"><button type="button" class="quitar-fondo" data-quitar-fav="${p.id}" tabindex="-1" aria-hidden="true">${ico("basura")}<span>Quitar</span></button><div class="fila-c"><img src="${imagenDe(p, p.colores[0].n)}" alt=""><div><h3>${esc(p.nombre)}</h3>${hay ? `<span class="detalle">${Q(p.precio)}</span>` : `<span class="chip-agotado">Agotado por ahora</span>`}<div style="margin-top:8px"><button class="btn oscuro chico" data-fav-ver="${p.id}">Ver y escoger talla</button></div></div><div class="derecha"><button class="quitar" data-quitar-fav="${p.id}" aria-label="Quitar ${esc(p.nombre)} de favoritos">${ico("basura")}</button></div></div></div>`;
   }).join("") : `<div class="carrito-vacio">${ico("corazon", 'style="width:40px;height:40px"')}<strong>Aún no guardas nada</strong><span>Toca el corazón de un producto para tenerlo a mano.</span></div>`;
+  vivirFavs(antes);
+}
+function quitarFav(id, fila, desliz = false) {
+  if (fila && fila.classList.contains("saliendo")) return;
+  const idx = favs.indexOf(id);
+  const p = CMB.producto(id);
+  const fuera = () => {
+    favs = favs.filter(x => x !== id);
+    guardarLocal("cumbre.favs", favs);
+    ponerFav(id, false);
+    pintarFavs();
+    aviso(`Quitaste <b>${esc(p ? p.nombre : "el producto")}</b> de favoritos.`, { accion: "Deshacer", fn: () => {
+      if (favs.includes(id)) return;
+      favs.splice(Math.max(0, Math.min(idx, favs.length)), 0, id);
+      guardarLocal("cumbre.favs", favs);
+      ponerFav(id, true);
+      brillaFav = id;
+      pintarFavs();
+    } });
+  };
+  if (!fila || reducir) { fuera(); return; }
+  fila.classList.add("saliendo");
+  const fc = $(".fila-c", fila);
+  const desde = desliz ? getComputedStyle(fc).transform : "none";
+  const an = fc.animate([{ transform: desde === "none" ? "translateX(0px)" : desde, opacity: 1 }, { transform: "translateX(-110%)", opacity: 0 }], { duration: 280, easing: SUAVE, fill: "forwards" });
+  $(".quitar-fondo", fila)?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: SUAVE, fill: "forwards" });
+  an.finished.then(fuera, () => {});
 }
 $("#abrir-favs").addEventListener("click", () => { pintarFavs(); abrirCapa($("#favoritos")); });
+deslizarFilas($("#favs-cuerpo"));
 $("#favoritos").addEventListener("click", e => {
-  const f = e.target.closest("[data-fav]");
+  const f = e.target.closest("[data-quitar-fav]");
   const v = e.target.closest("[data-fav-ver]");
-  if (f) alternarFav(f.dataset.fav);
-  if (v) abrirFicha(v.dataset.favVer);
+  if (f) { const fila = f.closest(".fav-env"); quitarFav(f.dataset.quitarFav, fila, !!(fila && fila.classList.contains("abierta"))); }
+  if (v) abrirFicha(v.dataset.favVer, $("img", v.closest(".fila-c")));
 });
 
 function pintarVistos() {
@@ -913,7 +1006,7 @@ function pintarFicha() {
     <div class="comprar">
       <div class="cantidad" aria-label="Cantidad"><button data-cant="-1" aria-label="Menos">−</button><span class="num">${sel.cant}</span><button data-cant="1" aria-label="Más">+</button></div>
       <button class="btn oscuro" id="ficha-agregar" ${hay <= 0 ? "disabled" : ""} data-enfoque>${ico("canasta")} Agregar · ${Q(precio * sel.cant)}</button>
-      <button class="btn-icono fav-ficha" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">${ico("corazon")}</button>
+      <button class="btn-icono fav-ficha" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">${icoFav()}</button>
     </div>
     <div class="datos-ficha">
       <div>${ico("camion")} Envío a toda Guatemala. Gratis desde ${Q(CMB.ajustes.envioGratis)}.</div>
