@@ -555,6 +555,7 @@ textarea.entrada-texto { padding: var(--s3) var(--s4); min-height: 88px; resize:
 .fav { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; border: 0; border-radius: 999px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.86); color: var(--carbon); transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
 .fav:active { transform: scale(0.92); }
 .fav .icono { width: 18px; height: 18px; }
+svg.icono:has(use[href="#i-corazon"]) { fill: none; }
 .fav[aria-pressed="true"], .fav-ficha[aria-pressed="true"] { color: #d9467f; }
 .fav[aria-pressed="true"] .icono, .fav-ficha[aria-pressed="true"] .icono { fill: currentColor; }
 @media (hover: hover) and (pointer: fine) { .fav:hover { background: #fff; } }

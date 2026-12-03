@@ -811,9 +811,24 @@ function marcaTalla(info, antes) {
   m.className = "marca-talla";
   m.setAttribute("aria-hidden", "true");
   caja.prepend(m);
-  const W = caja.clientWidth, H = caja.clientHeight;
-  const recorte = r => `inset(${r[1]}px ${W - r[0] - r[2]}px ${H - r[1] - r[3]}px ${r[0]}px round 10px)`;
-  const ahora = [t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight];
+  const recorte = r => `inset(${r[1]}px ${caja.clientWidth - r[0] - r[2]}px ${caja.clientHeight - r[1] - r[3]}px ${r[0]}px round 10px)`;
+  const medir = () => [t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight];
+  const ahora = medir();
+  if (window.ResizeObserver) {
+    if (caja._ro) caja._ro.disconnect();
+    let previo = ahora.join() + "|" + caja.clientWidth + "x" + caja.clientHeight;
+    caja._ro = new ResizeObserver(() => {
+      if (!caja.isConnected) { caja._ro.disconnect(); return; }
+      const r = medir();
+      const clave = r.join() + "|" + caja.clientWidth + "x" + caja.clientHeight;
+      if (clave === previo) return;
+      previo = clave;
+      m.classList.remove("anda");
+      m.style.clipPath = recorte(r);
+    });
+    caja._ro.observe(caja);
+    $$(".talla", caja).forEach(b => caja._ro.observe(b));
+  }
   if (antes && antes.t && !reducir && antes.t.join() !== ahora.join()) {
     m.style.clipPath = recorte(antes.t);
     void m.offsetWidth;

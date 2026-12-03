@@ -6,7 +6,7 @@
 <title>CUMBRE · Tienda deportiva</title>
 <meta name="description" content="Tienda deportiva en Guatemala: running, gym, calcetas y accesorios. Arma tu kit, paga por transferencia y recibe en todo el país.">
 <meta name="theme-color" content="#0a0f1f">
-<meta name="version" content="20261203a">
+<meta name="version" content="20261203b">
 <script>(() => { const v = document.querySelector('meta[name="version"]').content; fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => { t = t.trim(); if (!t || t === v) return; const k = "cumbre.recarga." + t; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {} const u = new URL(location.href); u.searchParams.set("v", t); location.replace(u.toString()); }).catch(() => {}); })();</script>
 <meta property="og:title" content="CUMBRE · Supera tus límites. Conquista tu cima.">
 <meta property="og:description" content="Running, gym, calcetas y accesorios. Arma tu kit y recibe en todo Guatemala.">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
-<link rel="stylesheet" href="css/tienda.css?v=20261203a">
+<link rel="stylesheet" href="css/tienda.css?v=20261203b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportingGoodsStore","name":"CUMBRE","slogan":"Supera tus límites. Conquista tu cima.","areaServed":"GT","currenciesAccepted":"GTQ","paymentAccepted":"Transferencia bancaria"}</script>
 </head>
 <body>
@@ -46,7 +46,7 @@
     <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
     <symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
-    <symbol id="i-corazon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-corazon" viewBox="0 0 24 24" fill="inherit" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
     <symbol id="i-estrella" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8Z" fill="currentColor"/></symbol>
     <symbol id="i-calendario" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
     <symbol id="i-descargar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
@@ -369,11 +369,11 @@
 
 <div class="avisos" id="avisos" aria-live="polite"></div>
 
-<script src="vendor/lenis.min.js?v=20261203a"></script>
-<script src="js/datos.js?v=20261203a"></script>
-<script src="js/almacen.js?v=20261203a"></script>
-<script src="js/geo.js?v=20261203a"></script>
-<script src="js/ocr.js?v=20261203a"></script>
-<script type="module" src="js/tienda.js?v=20261203a"></script>
+<script src="vendor/lenis.min.js?v=20261203b"></script>
+<script src="js/datos.js?v=20261203b"></script>
+<script src="js/almacen.js?v=20261203b"></script>
+<script src="js/geo.js?v=20261203b"></script>
+<script src="js/ocr.js?v=20261203b"></script>
+<script type="module" src="js/tienda.js?v=20261203b"></script>
 </body>
 </html>
