@@ -6,14 +6,14 @@
 <title>Panel · CUMBRE</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0a0f1f">
-<meta name="version" content="20261203e">
+<meta name="version" content="20261203f">
 <script>(() => { const v = document.querySelector('meta[name="version"]').content; fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => { t = t.trim(); if (!t || t === v) return; const k = "cumbre.recarga." + t; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {} const u = new URL(location.href); u.searchParams.set("v", t); location.replace(u.toString()); }).catch(() => {}); })();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0f1f'/%3E%3Cpath d='M16 6 27 26h-6l-5-9-5 9H5Z' fill='%23fff'/%3E%3Cpath d='M16 6l3.6 6.5h-7.2Z' fill='%23f490b8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
-<link rel="stylesheet" href="css/tienda.css?v=20261203e">
-<link rel="stylesheet" href="css/panel.css?v=20261203e">
+<link rel="stylesheet" href="css/tienda.css?v=20261203f">
+<link rel="stylesheet" href="css/panel.css?v=20261203f">
 </head>
 <body>
 
@@ -54,8 +54,8 @@
 <div class="dialogo visor-img" id="visor-img" role="dialog" aria-modal="true" aria-hidden="true"></div>
 <div class="avisos" id="avisos" aria-live="polite"></div>
 
-<script src="js/datos.js?v=20261203e"></script>
-<script src="js/almacen.js?v=20261203e"></script>
-<script type="module" src="js/panel.js?v=20261203e"></script>
+<script src="js/datos.js?v=20261203f"></script>
+<script src="js/almacen.js?v=20261203f"></script>
+<script type="module" src="js/panel.js?v=20261203f"></script>
 </body>
 </html>

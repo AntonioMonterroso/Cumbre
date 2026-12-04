@@ -1373,14 +1373,17 @@ body.listo .barra.oculta { translate: -50% calc(-100% - 24px); box-shadow: none;
 
 .marcador, .franja { border-top: 0; }
 #categorias, #kit, #consulta, .pie { position: relative; isolation: isolate; }
-#categorias::before, #kit::before, #consulta::before, .pie::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; z-index: -1; height: var(--funde, 200px); pointer-events: none; background: linear-gradient(180deg, var(--de) 0%, color-mix(in oklab, var(--de) 88%, var(--a)) 14%, color-mix(in oklab, var(--de) 62%, var(--a)) 34%, color-mix(in oklab, var(--de) 32%, var(--a)) 58%, color-mix(in oklab, var(--de) 10%, var(--a)) 82%, var(--a) 100%); }
-#categorias { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 120px); }
-#kit { --de: var(--papel); --a: var(--carbon); padding-top: calc(var(--s20) + 120px); }
-#consulta { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 120px); }
-.pie { --de: var(--tiza); --a: var(--carbon); padding-top: calc(var(--s16) + 120px); }
-#tienda { background: linear-gradient(180deg, var(--tiza) 0, var(--papel) 280px); }
+#categorias::before, #kit::before, #consulta::before, .pie::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; z-index: -1; height: var(--funde, 400px); pointer-events: none; background: linear-gradient(180deg, var(--de) 0.0%, color-mix(in oklab, var(--de) 98.0%, var(--a)) 8.33%, color-mix(in oklab, var(--de) 92.6%, var(--a)) 16.67%, color-mix(in oklab, var(--de) 84.4%, var(--a)) 25.0%, color-mix(in oklab, var(--de) 74.1%, var(--a)) 33.33%, color-mix(in oklab, var(--de) 62.4%, var(--a)) 41.67%, color-mix(in oklab, var(--de) 50.0%, var(--a)) 50.0%, color-mix(in oklab, var(--de) 37.6%, var(--a)) 58.33%, color-mix(in oklab, var(--de) 25.9%, var(--a)) 66.67%, color-mix(in oklab, var(--de) 15.6%, var(--a)) 75.0%, color-mix(in oklab, var(--de) 7.4%, var(--a)) 83.33%, color-mix(in oklab, var(--de) 2.0%, var(--a)) 91.67%, var(--a) 100.0%); }
+#categorias { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 240px); }
+#kit { --de: var(--papel); --a: var(--carbon); padding-top: calc(var(--s20) + 240px); }
+#consulta { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 240px); }
+.pie { --de: var(--tiza); --a: var(--carbon); padding-top: calc(var(--s16) + 240px); }
+#tienda { background: linear-gradient(180deg, var(--tiza) 0, color-mix(in oklab, var(--tiza) 50%, var(--papel)) 220px, var(--papel) 440px); }
 @media (max-width: 760px) {
-  #categorias::before, #kit::before, #consulta::before, .pie::before { --funde: 150px; }
-  #categorias, #kit, #consulta { padding-top: calc(var(--s20) + 80px); }
-  .pie { padding-top: calc(var(--s16) + 80px); }
+  #categorias::before, #kit::before, #consulta::before, .pie::before { --funde: 280px; }
+  #categorias, #kit, #consulta { padding-top: calc(var(--s20) + 170px); }
+  .pie { padding-top: calc(var(--s16) + 170px); }
 }
+
+.cajon { visibility: hidden; transition: transform 340ms var(--ease-out), visibility 0s linear 340ms; }
+.cajon.abierto { visibility: visible; transition: transform 340ms var(--ease-out), visibility 0s linear 0s; }
