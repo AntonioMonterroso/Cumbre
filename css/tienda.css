@@ -1370,3 +1370,17 @@ a.calif { text-decoration: none; }
 .barra.anda { transition: height 400ms var(--ease-out), background-color 400ms var(--ease-out), box-shadow 400ms var(--ease-out), translate 380ms var(--ease-out); }
 body.listo .barra.oculta { translate: -50% calc(-100% - 24px); box-shadow: none; }
 @media (max-width: 480px) { .barra .envoltura { gap: var(--s2); } .barra .acciones { gap: 0; } }
+
+.marcador, .franja { border-top: 0; }
+#categorias, #kit, #consulta, .pie { position: relative; isolation: isolate; }
+#categorias::before, #kit::before, #consulta::before, .pie::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; z-index: -1; height: var(--funde, 200px); pointer-events: none; background: linear-gradient(180deg, var(--de) 0%, color-mix(in oklab, var(--de) 88%, var(--a)) 14%, color-mix(in oklab, var(--de) 62%, var(--a)) 34%, color-mix(in oklab, var(--de) 32%, var(--a)) 58%, color-mix(in oklab, var(--de) 10%, var(--a)) 82%, var(--a) 100%); }
+#categorias { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 120px); }
+#kit { --de: var(--papel); --a: var(--carbon); padding-top: calc(var(--s20) + 120px); }
+#consulta { --de: var(--carbon); --a: var(--tiza); padding-top: calc(var(--s20) + 120px); }
+.pie { --de: var(--tiza); --a: var(--carbon); padding-top: calc(var(--s16) + 120px); }
+#tienda { background: linear-gradient(180deg, var(--tiza) 0, var(--papel) 280px); }
+@media (max-width: 760px) {
+  #categorias::before, #kit::before, #consulta::before, .pie::before { --funde: 150px; }
+  #categorias, #kit, #consulta { padding-top: calc(var(--s20) + 80px); }
+  .pie { padding-top: calc(var(--s16) + 80px); }
+}
