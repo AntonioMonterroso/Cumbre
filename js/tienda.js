@@ -223,21 +223,30 @@ document.addEventListener("click", e => {
   if (!a) return;
   const h = a.getAttribute("href");
   e.preventDefault();
+  barraQuieta = performance.now() + 1600;
+  if (a.closest(".menu-movil")) { a.classList.add("toca"); setTimeout(() => a.classList.remove("toca"), 460); }
   cerrarMenu();
   if (h === "#") return irA(document.body);
   irA(h);
 });
 
+let barraQuieta = 0;
 function cerrarMenu() {
   $("#menu-movil").classList.remove("abierto");
+  $("#velo-menu").classList.remove("abierto");
   $("#abrir-menu").setAttribute("aria-expanded", "false");
+  if (!capas.length) $("#wa").classList.remove("oculto");
 }
 $("#abrir-menu").addEventListener("click", () => {
   const m = $("#menu-movil");
   const ab = !m.classList.contains("abierto");
   m.classList.toggle("abierto", ab);
+  $("#velo-menu").classList.toggle("abierto", ab);
   $("#abrir-menu").setAttribute("aria-expanded", String(ab));
+  if (ab) $("#wa").classList.add("oculto"); else if (!capas.length) $("#wa").classList.remove("oculto");
 });
+$("#velo-menu").addEventListener("click", cerrarMenu);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#menu-movil").classList.contains("abierto")) { cerrarMenu(); $("#abrir-menu").focus(); } });
 $("#abrir-busqueda").addEventListener("click", () => { irA("#tienda"); setTimeout(() => $("#buscar").focus({ preventScroll: true }), 700); });
 
 function guardarCarrito() {
@@ -2416,14 +2425,53 @@ function iniciarOferta() {
 function barraViva() {
   const barra = $(".barra");
   let raf = 0;
-  const revisar = () => { raf = 0; barra.classList.toggle("chica", scrollY > 40); };
+  const avance = $(".avance", barra);
+  let ultimoY = scrollY, abajo = 0, arriba = 0, escondida = false;
+  const esconder = si => {
+    if (si === escondida) return;
+    escondida = si;
+    barra.classList.add("anda");
+    barra.classList.toggle("oculta", si);
+  };
+  const revisar = () => {
+    raf = 0;
+    const y = scrollY;
+    barra.classList.toggle("chica", y > 40);
+    const alto = document.documentElement.scrollHeight - innerHeight;
+    if (avance) avance.style.transform = `scaleX(${alto > 0 ? Math.min(1, Math.max(0, y / alto)).toFixed(4) : 0})`;
+    const dy = y - ultimoY;
+    ultimoY = y;
+    if (dy > 0) { abajo += dy; arriba = 0; } else if (dy < 0) { arriba -= dy; abajo = 0; }
+    const quieta = reducir || y < 160 || performance.now() < barraQuieta || document.body.classList.contains("bloqueado") || $("#menu-movil").classList.contains("abierto") || barra.contains(document.activeElement);
+    if (quieta) { abajo = arriba = 0; esconder(false); return; }
+    if (abajo > 80) esconder(true);
+    else if (arriba > 24) esconder(false);
+  };
   addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(revisar); }, { passive: true });
+  addEventListener("resize", () => { if (!raf) raf = requestAnimationFrame(revisar); });
+  barra.addEventListener("focusin", () => esconder(false));
   revisar();
   const nav = $(".nav");
   const marca = $(".nav-marca");
   const enlaces = $$(".nav a");
+  const movil = $$(".menu-movil a");
+  if (finoPuntero) {
+    const luz = $(".nav-hover");
+    const poner = a => {
+      const snap = !luz.classList.contains("si");
+      const rn = nav.getBoundingClientRect(), ra = a.getBoundingClientRect();
+      if (snap) luz.classList.add("salta");
+      luz.style.width = ra.width + "px";
+      luz.style.translate = (ra.left - rn.left) + "px 0";
+      if (snap) { void luz.offsetWidth; luz.classList.remove("salta"); }
+      luz.classList.add("si");
+    };
+    enlaces.forEach(a => a.addEventListener("pointerenter", () => poner(a)));
+    nav.addEventListener("pointerleave", () => luz.classList.remove("si"));
+  }
   const mover = a => {
     enlaces.forEach(x => { if (x === a) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); });
+    movil.forEach(x => { if (a && x.getAttribute("href") === a.getAttribute("href")) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); });
     if (!a) { marca.classList.remove("si"); return; }
     const rn = nav.getBoundingClientRect(), ra = a.getBoundingClientRect();
     marca.style.width = ra.width + "px";

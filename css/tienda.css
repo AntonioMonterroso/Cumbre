@@ -1343,3 +1343,30 @@ a.calif { text-decoration: none; }
 .chip-agotado { display: inline-block; margin-top: 2px; padding: 3px 9px; border-radius: 999px; background: #eef0f4; color: #5a6275; font-size: 11px; font-weight: 800; }
 @keyframes latido-suave { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: no-preference) { #favoritos .carrito-vacio > .icono:first-child { animation: latido-suave 2600ms var(--ease-in-out) infinite; } }
+
+.menu-movil { transform: none; transform-origin: calc(100% - 30px) 0; clip-path: inset(0 0 100% 45% round 22px); transition: clip-path 260ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s linear 260ms; }
+.menu-movil.abierto { transform: none; clip-path: inset(0 0 0 0 round 22px); transition: clip-path 400ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms var(--ease-out); }
+.menu-movil a { position: relative; gap: 14px; margin: 0 -10px; padding: 0 10px; border-radius: 14px; transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
+.menu-movil a > span { flex: 1; min-width: 0; }
+.menu-movil a > .icono { width: 20px; height: 20px; flex: none; color: var(--rosa); }
+.menu-movil a > .flecha { width: 18px; height: 18px; color: rgba(255, 255, 255, 0.32); transition: transform 220ms var(--ease-out), color 220ms var(--ease-out); }
+.menu-movil a[aria-current="true"] { color: var(--rosa); background: rgba(246, 166, 200, 0.08); }
+.menu-movil a[aria-current="true"] > .flecha { color: var(--rosa); }
+.menu-movil a:active, .menu-movil a.toca { color: var(--rosa); background: rgba(246, 166, 200, 0.16); }
+.menu-movil a:active > .flecha, .menu-movil a.toca > .flecha { transform: translateX(5px); color: var(--rosa); }
+@keyframes menu-item { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .menu-movil.abierto a { animation: menu-item 420ms var(--ease-out) backwards; animation-delay: calc(70ms + var(--i, 0) * 45ms); } }
+.velo-menu { position: fixed; inset: 0; z-index: 38; background: rgba(10, 15, 31, 0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; visibility: hidden; transition: opacity 240ms var(--ease-out), visibility 0s linear 240ms; }
+.velo-menu.abierto { opacity: 1; visibility: visible; transition: opacity 320ms var(--ease-out); }
+@media (min-width: 861px) { .velo-menu { display: none; } }
+
+.nav-hover { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.09); opacity: 0; pointer-events: none; transition: translate 380ms var(--ease-out), width 380ms var(--ease-out), opacity 220ms var(--ease-out); }
+.nav-hover.si { opacity: 1; }
+.nav-hover.salta { transition: opacity 220ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .nav a:hover { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .nav-hover { transition: opacity 220ms var(--ease-out); } }
+
+.barra .avance { position: absolute; left: 28px; right: 28px; bottom: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--rosa), var(--lila)); transform-origin: left center; transform: scaleX(0); pointer-events: none; }
+.barra.anda { transition: height 400ms var(--ease-out), background-color 400ms var(--ease-out), box-shadow 400ms var(--ease-out), translate 380ms var(--ease-out); }
+body.listo .barra.oculta { translate: -50% calc(-100% - 24px); box-shadow: none; }
+@media (max-width: 480px) { .barra .envoltura { gap: var(--s2); } .barra .acciones { gap: 0; } }

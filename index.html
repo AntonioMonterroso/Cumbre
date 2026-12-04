@@ -6,7 +6,7 @@
 <title>CUMBRE · Tienda deportiva</title>
 <meta name="description" content="Tienda deportiva en Guatemala: running, gym, calcetas y accesorios. Arma tu kit, paga por transferencia y recibe en todo el país.">
 <meta name="theme-color" content="#0a0f1f">
-<meta name="version" content="20261203c">
+<meta name="version" content="20261203d">
 <script>(() => { const v = document.querySelector('meta[name="version"]').content; fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => { t = t.trim(); if (!t || t === v) return; const k = "cumbre.recarga." + t; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {} const u = new URL(location.href); u.searchParams.set("v", t); location.replace(u.toString()); }).catch(() => {}); })();</script>
 <meta property="og:title" content="CUMBRE · Supera tus límites. Conquista tu cima.">
 <meta property="og:description" content="Running, gym, calcetas y accesorios. Arma tu kit y recibe en todo Guatemala.">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
-<link rel="stylesheet" href="css/tienda.css?v=20261203c">
+<link rel="stylesheet" href="css/tienda.css?v=20261203d">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportingGoodsStore","name":"CUMBRE","slogan":"Supera tus límites. Conquista tu cima.","areaServed":"GT","currenciesAccepted":"GTQ","paymentAccepted":"Transferencia bancaria"}</script>
 </head>
 <body>
@@ -60,6 +60,7 @@
   <div class="envoltura">
     <a class="marca" href="#" aria-label="CUMBRE, inicio"><svg><use href="#i-marca"/></svg><span>CUMBRE</span></a>
     <nav class="nav" aria-label="Principal">
+      <span class="nav-hover" aria-hidden="true"></span>
       <span class="nav-marca" aria-hidden="true"></span>
       <a href="#tienda">Tienda</a>
       <a href="#categorias">Categorías</a>
@@ -74,13 +75,15 @@
       <button class="btn-icono solo-movil" id="abrir-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-movil"><span class="hamb" aria-hidden="true"><i></i><i></i></span></button>
     </div>
   </div>
+  <span class="avance" aria-hidden="true"></span>
 </header>
 <nav class="menu-movil" id="menu-movil" aria-label="Menú">
-  <a href="#tienda">Tienda</a>
-  <a href="#categorias">Categorías</a>
-  <a href="#kit">Arma tu kit</a>
-  <a href="#consulta">Mi pedido</a>
+  <a href="#tienda" style="--i:0"><svg class="icono" aria-hidden="true"><use href="#i-bolsa"/></svg><span>Tienda</span><svg class="icono flecha" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+  <a href="#categorias" style="--i:1"><svg class="icono" aria-hidden="true"><use href="#i-filtro"/></svg><span>Categorías</span><svg class="icono flecha" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+  <a href="#kit" style="--i:2"><svg class="icono" aria-hidden="true"><use href="#i-canasta"/></svg><span>Arma tu kit</span><svg class="icono flecha" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+  <a href="#consulta" style="--i:3"><svg class="icono" aria-hidden="true"><use href="#i-paquete"/></svg><span>Mi pedido</span><svg class="icono flecha" aria-hidden="true"><use href="#i-flecha"/></svg></a>
 </nav>
+<div class="velo-menu" id="velo-menu" aria-hidden="true"></div>
 
 <main>
   <section class="portada" id="portada" aria-label="Portada">
@@ -369,11 +372,11 @@
 
 <div class="avisos" id="avisos" aria-live="polite"></div>
 
-<script src="vendor/lenis.min.js?v=20261203c"></script>
-<script src="js/datos.js?v=20261203c"></script>
-<script src="js/almacen.js?v=20261203c"></script>
-<script src="js/geo.js?v=20261203c"></script>
-<script src="js/ocr.js?v=20261203c"></script>
-<script type="module" src="js/tienda.js?v=20261203c"></script>
+<script src="vendor/lenis.min.js?v=20261203d"></script>
+<script src="js/datos.js?v=20261203d"></script>
+<script src="js/almacen.js?v=20261203d"></script>
+<script src="js/geo.js?v=20261203d"></script>
+<script src="js/ocr.js?v=20261203d"></script>
+<script type="module" src="js/tienda.js?v=20261203d"></script>
 </body>
 </html>
