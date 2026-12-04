@@ -1111,7 +1111,7 @@ a.calif { text-decoration: none; }
 @keyframes celebra-brillo { to { transform: translateX(190%); } }
 @keyframes celebra-pop { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
 .envio-meta.celebra { animation: celebra-pop 520ms var(--ease-out); }
-.envio-meta.celebra .envio-txt .icono { animation: latido 520ms var(--ease-out) 120ms; }
+
 
 .fila-env { position: relative; }
 .fila-env > .fila-c { position: relative; z-index: 1; }
@@ -1387,3 +1387,6 @@ body.listo .barra.oculta { translate: -50% calc(-100% - 24px); box-shadow: none;
 
 .cajon { visibility: hidden; transition: transform 340ms var(--ease-out), visibility 0s linear 340ms; }
 .cajon.abierto { visibility: visible; transition: transform 340ms var(--ease-out), visibility 0s linear 0s; }
+.polvo { position: absolute; z-index: 2; width: 0; height: 0; pointer-events: none; }
+.polvo i { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 999px; background: #cfe9d9; opacity: 0; }
+.envio-meta.viaja .envio-txt .icono { will-change: transform, filter; }

@@ -1220,6 +1220,33 @@ function contarMonto(el, desde, hasta, dur = 520) {
   };
   requestAnimationFrame(paso);
 }
+function camionGratis(m) {
+  const c = $(".envio-txt .icono", m);
+  if (!c) return;
+  const rm = m.getBoundingClientRect(), rc = c.getBoundingClientRect();
+  if (!rm.width || !rc.width) { chispas(c); return; }
+  const sale = rm.right - rc.left + 16;
+  const entra = rc.right - rm.left + 16;
+  const a = c.animate([
+    { transform: "translateX(0px) rotate(0deg)", filter: "blur(0px)", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    { transform: "translateX(-5px) rotate(-7deg)", filter: "blur(0px)", offset: 0.12, easing: "cubic-bezier(0.77, 0, 0.175, 1)" },
+    { transform: `translateX(${sale.toFixed(1)}px) rotate(-3deg)`, filter: "blur(1.2px)", offset: 0.42 },
+    { transform: `translateX(${(-entra).toFixed(1)}px) rotate(-3deg)`, filter: "blur(1.2px)", offset: 0.4201, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    { transform: "translateX(0px) rotate(6deg)", filter: "blur(0px)", offset: 0.84, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    { transform: "translateX(0px) rotate(0deg)", filter: "blur(0px)" }
+  ], { duration: 1500 });
+  m.classList.add("viaja");
+  const polvo = document.createElement("span");
+  polvo.className = "polvo";
+  polvo.style.left = (rc.left - rm.left - 6).toFixed(1) + "px";
+  polvo.style.top = (rc.top - rm.top + rc.height - 8).toFixed(1) + "px";
+  polvo.innerHTML = "<i></i><i></i><i></i>";
+  m.append(polvo);
+  $$("i", polvo).forEach((p, k) => p.animate([{ opacity: 0, transform: "translate(0px, 0px) scale(0.6)" }, { opacity: 0.55, transform: `translate(${-6 - k * 7}px, ${-2 - k * 3}px) scale(1)`, offset: 0.4 }, { opacity: 0, transform: `translate(${-14 - k * 12}px, ${-6 - k * 4}px) scale(1.3)` }], { duration: 520, delay: 120 + k * 50, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" }));
+  setTimeout(() => polvo.remove(), 900);
+  const fin = () => { m.classList.remove("viaja"); if (c.isConnected) chispas(c, 1.2); };
+  a.finished.then(fin, () => m.classList.remove("viaja"));
+}
 function medirCanasta() {
   const cuerpo = $("#carrito-cuerpo");
   if (!$("#carrito").classList.contains("abierto") || !cuerpo.firstElementChild) return null;
@@ -1261,7 +1288,7 @@ function vivirCanasta(antes, abriendo) {
       setTimeout(() => {
         if (!m.isConnected) return;
         m.classList.add("celebra");
-        chispas($(".envio-txt .icono", m));
+        camionGratis(m);
       }, abriendo ? 520 : 320);
     }
   }
