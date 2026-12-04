@@ -4,19 +4,34 @@ const { Q, esc } = CMB;
 const ico = (n, extra = "") => `<svg class="icono" ${extra}><use href="#i-${n}"/></svg>`;
 const VENDIDO = ["pagado", "preparando", "enviado", "entregado"];
 const MENU = [
-  { id: "hoy", n: "Hoy", i: "hoy" },
-  { id: "pedidos", n: "Pedidos", i: "pedidos" },
-  { id: "clientes", n: "Clientes", i: "clientes" },
-  { id: "productos", n: "Productos", i: "productos" },
-  { id: "inventario", n: "Inventario", i: "inventario" },
-  { id: "cupones", n: "Cupones", i: "cupones" },
-  { id: "resenas", n: "Reseñas", i: "estrella" },
-  { id: "reportes", n: "Reportes", i: "reportes" },
-  { id: "ajustes", n: "Ajustes", i: "ajustes" }
+  { id: "hoy", n: "Hoy", i: "hoy", g: "Ventas" },
+  { id: "pedidos", n: "Pedidos", i: "pedidos", g: "Ventas" },
+  { id: "envios", n: "Envíos", i: "camion", g: "Ventas" },
+  { id: "devoluciones", n: "Cambios", i: "cambio", g: "Ventas" },
+  { id: "clientes", n: "Clientes", i: "clientes", g: "Ventas" },
+  { id: "mensajes", n: "Mensajes", i: "chat", g: "Ventas" },
+  { id: "productos", n: "Productos", i: "productos", g: "Catálogo" },
+  { id: "inventario", n: "Inventario", i: "inventario", g: "Catálogo" },
+  { id: "compras", n: "Compras", i: "compras", g: "Catálogo" },
+  { id: "cupones", n: "Cupones", i: "cupones", g: "Catálogo" },
+  { id: "resenas", n: "Reseñas", i: "estrella", g: "Catálogo" },
+  { id: "caja", n: "Caja", i: "caja", g: "Dinero" },
+  { id: "reportes", n: "Reportes", i: "reportes", g: "Dinero" },
+  { id: "analitica", n: "Analítica", i: "analitica", g: "Dinero" },
+  { id: "contenido", n: "Contenido", i: "contenido", g: "Tienda" },
+  { id: "usuarios", n: "Usuarios", i: "usuarios", g: "Tienda" },
+  { id: "ajustes", n: "Ajustes", i: "ajustes", g: "Tienda" }
 ];
-const PERMISOS = { dueno: MENU.map(m => m.id), ventas: ["hoy", "pedidos", "clientes", "inventario"] };
-const NOMBRE_ROL = { dueno: "Dueño", ventas: "Ventas" };
+const PERMISOS = {
+  dueno: MENU.map(m => m.id),
+  ventas: ["hoy", "pedidos", "envios", "devoluciones", "clientes", "mensajes", "inventario", "resenas"],
+  bodega: ["hoy", "envios", "devoluciones", "inventario", "compras", "productos"]
+};
+const NOMBRE_ROL = { dueno: "Dueño", ventas: "Ventas", bodega: "Bodega" };
+const DESC_ROL = { dueno: "Todo: ventas, dinero, contenido y usuarios", ventas: "Pedidos, envíos, cambios, clientes y mensajes", bodega: "Envíos, cambios, inventario y compras" };
 let rol = sessionStorage.getItem("cumbre.rol");
+let usuario = (() => { try { return JSON.parse(sessionStorage.getItem("cumbre.usuario")); } catch (e) { return null; } })();
+if (!usuario) rol = null;
 
 const leer = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const guardar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -34,7 +49,7 @@ const piezasDe = p => p.items.reduce((a, i) => a + i.cant, 0);
 const sinAcentos = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const digitos = s => String(s || "").replace(/\D/g, "");
 const chipEstado = e => `<span class="estado ${e}">${CMB.estadoCorto(e)}</span>`;
-const porConfirmar = p => p.metodo === "contra" && p.estado === "recibido";
+const porConfirmar = p => p.metodo === "contra" && p.estado === "recibido" && !(p.despacho && p.despacho.confirmado);
 const chipPed = p => porConfirmar(p) ? `<span class="estado revision">Por confirmar</span>` : chipEstado(p.estado);
 const nombreEstado = (p, e) => p.metodo === "contra" && e === "recibido" ? "Pedido contra entrega" : p.metodo === "contra" && e === "entregado" ? "Entregado y cobrado" : CMB.estadoN(e);
 function imprimir(html) {
@@ -150,18 +165,41 @@ function verImagen(src) {
 }
 
 function entrar() {
-  let elegido = "dueno";
+  const us = CMB.usuarios.filter(u => u.activo);
+  let elegido = us[0] ? us[0].id : null;
   $("#app").innerHTML = `<div class="entrar"><div class="entrar-caja">
     <a class="marca" href="index.html" style="color:var(--carbon)"><svg><use href="#i-marca"/></svg><span>CUMBRE</span></a>
-    <div><h1>Panel de la tienda</h1><p style="margin-top:8px">Escoge con qué permisos entrar a la demo.</p></div>
-    <div class="roles" role="group" aria-label="Permisos">
-      <button class="rol" data-rol="dueno" aria-pressed="true"><b>Dueño</b><small>Todo: ventas, productos, reportes y ajustes</small></button>
-      <button class="rol" data-rol="ventas" aria-pressed="false"><b>Ventas</b><small>Pedidos e inventario, sin reportes ni ajustes</small></button>
+    <div><h1>Panel de la tienda</h1><p style="margin-top:8px">Escoge tu usuario y escribe tu PIN.</p></div>
+    <div class="roles" role="group" aria-label="Usuario">
+      ${us.map((u, i) => `<button class="rol" data-u="${u.id}" aria-pressed="${i === 0}"><b>${esc(u.nombre)}</b><small>${esc(NOMBRE_ROL[u.rol] || u.rol)} · ${esc(DESC_ROL[u.rol] || "")}</small></button>`).join("")}
     </div>
-    <button class="btn oscuro ancho-total" id="entrar" data-enfoque>Entrar ${ico("flecha")}</button>
+    <form id="f-entrar" class="entrar-pin" novalidate>
+      <div class="campo"><label for="pin">PIN</label><input class="entrada-texto" id="pin" inputmode="numeric" autocomplete="off" maxlength="6" type="password" data-enfoque><span class="error" aria-live="polite"></span></div>
+      <button class="btn oscuro ancho-total" type="submit">Entrar ${ico("flecha")}</button>
+    </form>
+    <p class="demo-pin">Demo: Dueño 1111 · Ventas 2222 · Bodega 3333</p>
   </div></div>`;
-  $(".roles").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; elegido = b.dataset.rol; $$(".rol").forEach(x => x.setAttribute("aria-pressed", String(x === b))); };
-  $("#entrar").onclick = () => { rol = elegido; sessionStorage.setItem("cumbre.rol", rol); if (!location.hash) location.hash = "#/hoy"; armar(); };
+  $(".roles").onclick = e => { const b = e.target.closest("[data-u]"); if (!b) return; elegido = b.dataset.u; $$(".rol").forEach(x => x.setAttribute("aria-pressed", String(x === b))); $("#pin").focus(); };
+  $("#f-entrar").onsubmit = e => {
+    e.preventDefault();
+    const u = CMB.verificarPin(elegido, $("#pin").value.trim());
+    const c = $("#pin").closest(".campo");
+    if (!u) {
+      c.classList.add("mal");
+      $(".error", c).textContent = "Ese PIN no es. Revisa e intenta otra vez.";
+      $("#pin").animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 360, easing: "linear" });
+      $("#pin").select();
+      return;
+    }
+    usuario = { id: u.id, nombre: u.nombre, rol: u.rol };
+    rol = u.rol;
+    sessionStorage.setItem("cumbre.rol", rol);
+    sessionStorage.setItem("cumbre.usuario", JSON.stringify(usuario));
+    if (!location.hash) location.hash = "#/hoy";
+    armar();
+    CMB.registrar("Entró al panel");
+  };
+  $("#pin").oninput = () => { const c = $("#pin").closest(".campo"); c.classList.remove("mal"); $(".error", c).textContent = ""; };
 }
 
 function contar() {
@@ -184,10 +222,11 @@ function armar() {
   if (!rol || !PERMISOS[rol]) { entrar(); return; }
   const menu = MENU.filter(m => PERMISOS[rol].includes(m.id));
   const movil = menu.slice(0, 4);
+  const grupos = [...new Set(menu.map(m => m.g))];
   $("#app").innerHTML = `<div class="armazon">
     <aside class="lateral">
       <a class="marca" href="index.html" target="_blank" rel="noopener"><svg><use href="#i-marca"/></svg><span>CUMBRE</span></a>
-      <nav class="menu" aria-label="Panel">${menu.map(m => `<a href="#/${m.id}" data-m="${m.id}">${ico(m.i)}<span>${m.n}</span><span class="insignia-menu" data-badge="${m.id}" hidden></span></a>`).join("")}</nav>
+      <nav class="menu" aria-label="Panel"><span class="menu-marca" aria-hidden="true"></span>${grupos.map(g => `<span class="menu-grupo">${g}</span>` + menu.filter(m => m.g === g).map(m => `<a href="#/${m.id}" data-m="${m.id}">${ico(m.i)}<span>${m.n}</span><span class="insignia-menu" data-badge="${m.id}" hidden></span></a>`).join("")).join("")}</nav>
       <div class="lateral-pie"><span>Demo sin conexión: los datos viven en este navegador.</span></div>
     </aside>
     <div class="contenido">
@@ -196,7 +235,7 @@ function armar() {
         <div class="tope-acc">
           <button class="btn-icono" id="avisos-btn" aria-label="Activar avisos de pedidos nuevos" title="Avisos de pedidos nuevos">${ico("campana")}</button>
           <a class="btn claro chico solo-escritorio" href="index.html" target="_blank" rel="noopener">${ico("tienda")} Ver tienda</a>
-          <span class="rol-chip">${NOMBRE_ROL[rol]}</span>
+          <span class="rol-chip">${esc(usuario.nombre)}${usuario.nombre !== NOMBRE_ROL[rol] ? " · " + NOMBRE_ROL[rol] : ""}</span>
           <button class="btn-icono" id="salir" aria-label="Salir" title="Salir">${ico("salir")}</button>
         </div>
       </header>
@@ -204,17 +243,18 @@ function armar() {
     </div>
     <nav class="barra-movil" aria-label="Panel">${movil.map(m => `<a href="#/${m.id}" data-m="${m.id}">${ico(m.i)}<span>${m.n}</span><span class="insignia-menu" data-badge="${m.id}" hidden></span></a>`).join("")}${menu.length > 4 ? `<button id="mas-menu" data-m="mas">${ico("mas-menu")}<span>Más</span></button>` : ""}</nav>
   </div>`;
-  $("#salir").onclick = () => { sessionStorage.removeItem("cumbre.rol"); rol = null; location.hash = ""; entrar(); };
+  $("#salir").onclick = () => { CMB.registrar("Salió del panel"); sessionStorage.removeItem("cumbre.rol"); sessionStorage.removeItem("cumbre.usuario"); rol = null; usuario = null; location.hash = ""; entrar(); };
   $("#avisos-btn").onclick = activarAvisos;
   const mas = $("#mas-menu");
-  if (mas) mas.onclick = () => abrir($("#dialogo"), `<h2>Más</h2><nav class="menu" style="gap:6px">${menu.slice(4).map(m => `<a href="#/${m.id}" data-cerrar class="btn claro" style="justify-content:flex-start">${ico(m.i)} ${m.n}</a>`).join("")}</nav>`);
+  if (mas) mas.onclick = () => { abrir($("#dialogo"), `<h2>Más</h2><nav class="menu-mas">${menu.slice(4).map((m, i) => `<a href="#/${m.id}" data-cerrar style="--i:${i}">${ico(m.i)}<span>${m.n}</span><span class="insignia-menu" data-badge="${m.id}" hidden></span></a>`).join("")}</nav>`); pintarInsignias(); };
   pintar();
 }
 
 function pintarInsignias() {
   const c = contar();
   $$("[data-badge]").forEach(b => {
-    const v = b.dataset.badge === "pedidos" ? c.revisar : b.dataset.badge === "inventario" ? c.bajos : b.dataset.badge === "resenas" ? c.resenas : 0;
+    const extra = INSIGNIAS[b.dataset.badge];
+  const v = b.dataset.badge === "pedidos" ? c.revisar : b.dataset.badge === "inventario" ? c.bajos : b.dataset.badge === "resenas" ? c.resenas : extra ? extra() : 0;
     b.hidden = !v;
     b.textContent = v;
     b.classList.toggle("gris", b.dataset.badge === "inventario");
@@ -222,13 +262,68 @@ function pintarInsignias() {
 }
 
 const VISTAS = {};
+const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ultimaVista = null;
+function moverMarca() {
+  const m = $(".menu-marca");
+  const a = $(".lateral .menu a[aria-current='page']");
+  if (!m) return;
+  if (!a) { m.classList.remove("si"); return; }
+  const snap = !m.classList.contains("si");
+  if (snap) m.classList.add("salta");
+  m.style.transform = `translateY(${a.offsetTop}px)`;
+  m.style.height = a.offsetHeight + "px";
+  if (snap) { void m.offsetWidth; m.classList.remove("salta"); }
+  m.classList.add("si");
+}
+function contarCifra(el) {
+  const txt = el.textContent;
+  const m = txt.match(/^(\D*?)([\d,]+(?:\.\d+)?)(.*)$/);
+  if (!m) return;
+  const fin = Number(m[2].replace(/,/g, ""));
+  if (!isFinite(fin) || fin === 0) return;
+  const dec = (m[2].split(".")[1] || "").length;
+  const fmt = v => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const t0 = performance.now(), dur = 800;
+  const paso = ahora => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (ahora - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = m[1] + fmt(k < 1 ? fin * e : fin) + m[3];
+    if (k < 1) requestAnimationFrame(paso);
+  };
+  el.textContent = m[1] + fmt(0) + m[3];
+  requestAnimationFrame(paso);
+}
+function entradaVista(el) {
+  el.classList.remove("entra");
+  [...el.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 8)));
+  $$(".tabla-p tbody tr", el).forEach((r, i) => r.style.setProperty("--f", Math.min(i, 14)));
+  $$(".kpi", el).forEach((k, i) => k.style.setProperty("--f", i));
+  void el.offsetWidth;
+  el.classList.add("entra");
+  clearTimeout(el._entra);
+  el._entra = setTimeout(() => el.classList.remove("entra"), 1400);
+  if (!reducir) $$(".kpi strong", el).forEach(contarCifra);
+}
+addEventListener("resize", () => moverMarca());
+const INSIGNIAS = {};
+const TAREAS = [];
 function pintar() {
-  if (!rol) return;
+  if (!rol || !$("#titulo")) return;
   const { vista, arg } = ruta();
   $$("[data-m]").forEach(a => { if (a.dataset.m === vista) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("#titulo").textContent = (MENU.find(m => m.id === vista) || {}).n || "";
-  VISTAS[vista]($("#vista"), arg);
+  const el = $("#vista");
+  el.onclick = null;
+  el.oninput = null;
+  el.onchange = null;
+  el.onsubmit = null;
+  if (VISTAS[vista]) VISTAS[vista](el, arg); else el.innerHTML = `<div class="nada">Esta sección todavía no está lista.</div>`;
   pintarInsignias();
+  moverMarca();
+  if (vista !== ultimaVista) { ultimaVista = vista; entradaVista(el); }
+  document.dispatchEvent(new CustomEvent("panel:pintado", { detail: { vista } }));
 }
 addEventListener("hashchange", () => {
   const { vista, arg } = ruta();
@@ -261,6 +356,7 @@ VISTAS.hoy = el => {
   CMB.pedidos.filter(porConfirmar).forEach(p => toca.push({ i: "chat", t: `Confirmar ${p.codigo} (contra entrega)`, s: `${esc(p.cliente.nombre)} · cobrar ${Q(p.total)}`, b: "Confirmar", fn: `p:${p.codigo}` }));
   if (c.resenas && PERMISOS[rol].includes("resenas")) toca.push({ i: "estrella", t: `${c.resenas} reseñas por revisar`, s: "Publícalas o escóndelas", b: "Ver", fn: "v:resenas" });
   CMB.pedidos.filter(p => p.estado === "recibido" && p.metodo !== "contra" && Date.now() - p.t > 12 * 36e5).forEach(p => toca.push({ i: "chat", t: `Recordar el pago de ${p.codigo}`, s: `Apartado desde ${fecha(p.t)}`, b: "Abrir", fn: `p:${p.codigo}` }));
+  TAREAS.forEach(f => { try { (f() || []).forEach(x => toca.push(x)); } catch (e) {} });
   if (c.bajos && PERMISOS[rol].includes("inventario")) toca.push({ i: "inventario", t: `${c.bajos} tallas con 2 o menos`, s: "Revisa qué conviene pedir", b: "Ver", fn: "v:inventario" });
   const ult = [...CMB.pedidos].sort((a, b) => b.t - a.t).slice(0, 6);
   const dias = Array.from({ length: 14 }, (_, i) => { const d0 = hoy0 - (13 - i) * 864e5; return { t: d0, v: sum(vend.filter(p => p.t >= d0 && p.t < d0 + 864e5)) }; });
@@ -279,7 +375,7 @@ VISTAS.hoy = el => {
   el.onclick = e => {
     const b = e.target.closest("[data-ir]");
     const f = e.target.closest("[data-ped]");
-    if (b) { const [k, v] = b.dataset.ir.split(":"); if (k === "p") abrirPedido(v); else location.hash = "#/" + v; }
+    if (b) { const [k, ...r] = b.dataset.ir.split(":"); const v = r.join(":"); if (k === "p") abrirPedido(v); else location.hash = "#/" + v; }
     else if (f) abrirPedido(f.dataset.ped);
   };
 };
@@ -346,20 +442,18 @@ VISTAS.pedidos = (el, arg) => {
   el.onclick = e => { const f = e.target.closest("[data-ped]"); if (f) abrirPedido(f.dataset.ped); };
 };
 
+const claveMensaje = p => p.metodo === "contra" && p.estado === "recibido" ? "contra" : p.estado;
 function mensajeCliente(p) {
-  const n = p.cliente.nombre.split(" ")[0];
-  const m = {
-    recibido: p.metodo === "contra" ? `Hola ${n}, te escribimos de CUMBRE para confirmar tu pedido ${p.codigo} contra entrega. Total a pagar al recibir: ${Q(p.total)}. ¿A qué hora te queda bien recibirlo?` : `Hola ${n}, te escribimos de CUMBRE. Tu pedido ${p.codigo} sigue apartado. El total es ${Q(p.total)} a la cuenta ${CMB.ajustes.banco.banco} ${CMB.ajustes.banco.numero}. Cuando transfieras, sube el comprobante en «Mi pedido».`,
-    revision: `Hola ${n}, recibimos tu comprobante del pedido ${p.codigo}. Lo estamos revisando.`,
-    pagado: `Hola ${n}, tu pago del pedido ${p.codigo} quedó aprobado. Ya lo estamos preparando.`,
-    preparando: `Hola ${n}, estamos preparando tu pedido ${p.codigo}.`,
-    enviado: `Hola ${n}, tu pedido ${p.codigo} va en camino.${p.guia ? " Guía: " + p.guia + "." : ""}`,
-    entregado: `Hola ${n}, gracias por tu compra en CUMBRE. ¿Todo bien con tu pedido ${p.codigo}?`,
-    cancelado: `Hola ${n}, tu pedido ${p.codigo} quedó cancelado.`,
-    vencido: `Hola ${n}, el apartado de tu pedido ${p.codigo} venció. Si aún lo quieres, con gusto lo volvemos a apartar.`
-  };
-  return m[p.estado] || `Hola ${n}, te escribimos de CUMBRE sobre tu pedido ${p.codigo}.`;
+  const k = claveMensaje(p);
+  const txt = CMB.mensajes && CMB.mensajes[k] ? CMB.textoMensaje(k, p) : "";
+  return txt || `Hola ${p.cliente.nombre.split(" ")[0]}, te escribimos de CUMBRE sobre tu pedido ${p.codigo}.`;
 }
+function marcarAviso(codigo) {
+  const p = CMB.pedido(codigo);
+  if (!p) return;
+  CMB.actualizarPedido(codigo, { avisos: { ...(p.avisos || {}), [claveMensaje(p)]: Date.now() } }, "Avisó por WhatsApp");
+}
+document.addEventListener("click", e => { const a = e.target.closest("[data-aviso-ped]"); if (a) marcarAviso(a.dataset.avisoPed); });
 
 function abrirPedido(codigo) {
   const cj = $("#cajon");
@@ -372,13 +466,13 @@ function abrirPedido(codigo) {
     const acc = [];
     if (p.estado === "revision") acc.push(`<button class="btn" data-a="aprobar">${ico("check")} Aprobar pago</button>`, `<button class="btn claro" data-a="rechazar">Rechazar comprobante</button>`);
     const contra = p.metodo === "contra";
-    if (p.estado === "recibido" && contra) acc.push(`<button class="btn" data-a="confirmar">${ico("check")} Confirmar y preparar</button>`);
+    if (p.estado === "recibido" && contra && porConfirmar(p)) acc.push(`<button class="btn" data-a="confirmar">${ico("check")} Confirmar pedido</button>`);
     if (p.estado === "recibido" && !contra) acc.push(`<button class="btn oscuro" data-a="pagado">Marcar como pagado</button>`);
     if (p.estado === "pagado") acc.push(`<button class="btn" data-a="preparar">Empezar a preparar</button>`);
     if (p.estado === "preparando") acc.push(tienda ? `<button class="btn" data-a="entregar">Entregado en tienda</button>` : `<button class="btn" data-a="enviar">Marcar como enviado</button>`);
     if (p.estado === "enviado") acc.push(`<button class="btn" data-a="entregar">${contra ? "Entregado y cobrado" : "Marcar como entregado"}</button>`);
     if (!tienda && ["pagado", "preparando", "enviado"].includes(p.estado)) acc.push(`<button class="btn claro" data-a="etiqueta">${ico("imprimir")} Etiqueta de envío</button>`);
-    acc.push(`<a class="btn claro" href="https://wa.me/502${digitos(p.cliente.tel).slice(-8)}?text=${encodeURIComponent(mensajeCliente(p))}" target="_blank" rel="noopener">${ico("chat")} WhatsApp</a>`);
+    acc.push(`<a class="btn claro" href="https://wa.me/502${digitos(p.cliente.tel).slice(-8)}?text=${encodeURIComponent(mensajeCliente(p))}" target="_blank" rel="noopener" data-aviso-ped="${p.codigo}">${ico("chat")} WhatsApp</a>`);
     const cancelable = !["entregado", "cancelado", "vencido"].includes(p.estado);
     cj.innerHTML = `
       <div class="cajon-cab"><div><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${p.codigo} ${chipPed(p)}</h2><small style="color:var(--suave)">${fecha(p.t, true)}</small></div><button class="btn-icono" data-cerrar aria-label="Cerrar">${ico("x")}</button></div>
@@ -418,12 +512,12 @@ function abrirPedido(codigo) {
     const quien = NOMBRE_ROL[rol];
     const a = b.dataset.a;
     if (a === "ver-comp") return verImagen(p.comprobante.img);
-    if (a === "aprobar") { CMB.cambiarEstado(codigo, "pagado", { quien }); aviso(`Pago de ${codigo} aprobado. Las piezas salieron del inventario.`, { accion: "Avisar al cliente", fn: () => open(`https://wa.me/502${digitos(p.cliente.tel).slice(-8)}?text=${encodeURIComponent(mensajeCliente(CMB.pedido(codigo)))}`, "_blank") }); }
+    if (a === "aprobar") { CMB.cambiarEstado(codigo, "pagado", { quien }); aviso(`Pago de ${codigo} aprobado. Las piezas salieron del inventario.`, { accion: "Avisar al cliente", fn: () => { open(`https://wa.me/502${digitos(p.cliente.tel).slice(-8)}?text=${encodeURIComponent(mensajeCliente(CMB.pedido(codigo)))}`, "_blank"); marcarAviso(codigo); } }); }
     if (a === "pagado") { const r = await preguntar({ titulo: "Marcar como pagado", texto: "Úsalo si el cliente pagó sin subir comprobante (depósito o efectivo en tienda).", campos: [{ id: "nota", label: "Cómo pagó", valor: "Depósito en ventanilla" }], aceptar: "Marcar pagado" }); if (!r) return; CMB.cambiarEstado(codigo, "pagado", { quien, nota: r.nota }); aviso(`${codigo} quedó pagado.`); }
     if (a === "rechazar") { const r = await preguntar({ titulo: "Rechazar comprobante", texto: "El pedido vuelve a «Esperando pago» y el cliente verá el motivo.", campos: [{ id: "nota", label: "Motivo", ph: "El monto no coincide", requerido: true }], aceptar: "Rechazar", peligro: true }); if (!r) return; CMB.cambiarEstado(codigo, "recibido", { quien, nota: r.nota }); aviso(`Comprobante de ${codigo} rechazado.`); }
     if (a === "preparar") { CMB.cambiarEstado(codigo, "preparando", { quien }); aviso(`${codigo} en preparación.`); }
     if (a === "enviar") { const r = await preguntar({ titulo: "Marcar como enviado", campos: [{ id: "guia", label: "Número de guía (opcional)", ph: "CGT-123456" }], aceptar: "Marcar enviado" }); if (!r) return; CMB.cambiarEstado(codigo, "enviado", { quien, guia: r.guia }); aviso(`${codigo} va en camino.`); }
-    if (a === "confirmar") { CMB.cambiarEstado(codigo, "preparando", { quien, nota: "Confirmado con el cliente" }); aviso(`${codigo} confirmado. Las piezas salieron del inventario.`); }
+    if (a === "confirmar") { const q = CMB.pedido(codigo); CMB.actualizarPedido(codigo, { despacho: { ...((q && q.despacho) || {}), confirmado: Date.now() }, eventos: [...((q && q.eventos) || []), { e: "recibido", t: Date.now(), quien, nota: "Confirmado con el cliente" }] }, "Confirmó contra entrega"); aviso(`${codigo} confirmado. Ya está en Envíos, listo para empacar.`, { accion: "Ir a Envíos", fn: () => { location.hash = "#/envios"; } }); }
     if (a === "etiqueta") imprimirEtiqueta(p);
     if (a === "entregar") { CMB.cambiarEstado(codigo, "entregado", { quien }); aviso(`${codigo} entregado.`); }
     if (a === "cancelar") {
@@ -750,7 +844,7 @@ VISTAS.reportes = el => {
     if (e.target.closest("#imprimir")) print();
     if (e.target.closest("#csv")) {
       const cab = ["Código", "Fecha", "Cliente", "Teléfono", "Estado", "Entrega", "Departamento", "Municipio", "Piezas", "Subtotal", "Kit", "Cupón", "Descuento cupón", "Envío", "Total"];
-      const fil = enRango.sort((x, y) => x.t - y.t).map(p => [p.codigo, new Date(p.t).toLocaleString("es-GT"), p.cliente.nombre, p.cliente.tel, CMB.estadoCorto(p.estado), zonaN(p.entrega.zona), p.entrega.depto, p.entrega.muni, piezasDe(p), p.subtotal.toFixed(2), (p.kit || 0).toFixed(2), p.cupon || "", (p.descCupon || 0).toFixed(2), p.envio.toFixed(2), p.total.toFixed(2)]);
+      const fil = enRango.sort((x, y) => x.t - y.t).map(p => [p.codigo, new Date(p.t).toLocaleString("es-GT"), p.cliente.nombre, p.cliente.tel, CMB.estadoCorto(p.estado), zonaN(p.entrega.zona), p.entrega.depto, p.entrega.muni, piezasDe(p), p.subtotal.toFixed(2), (p.kit || 0).toFixed(2), p.cupon || "", (p.descCupon || 0).toFixed(2), (Number(p.envio) || 0).toFixed(2), p.total.toFixed(2)]);
       const csv = "﻿" + [cab, ...fil].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       const a2 = document.createElement("a");
@@ -906,6 +1000,12 @@ VISTAS.ajustes = el => {
           <div class="campo"><label for="a-recargo">Recargo (Q)</label><input class="entrada-texto" id="a-recargo" inputmode="decimal" value="${(a.contra && a.contra.recargo) || 0}"></div>
           <div class="campo"><span>Formas de entrega donde aplica</span>${a.zonas.filter(z => z.id !== "tienda").map(z => `<label class="casilla"><input type="checkbox" data-contra-z="${z.id}" ${a.contra && (a.contra.zonas || []).includes(z.id) ? "checked" : ""}> ${esc(z.nombre)}</label>`).join("")}</div>
         </div></section>
+        <section class="tarjeta-p"><h2>Recoger en tienda</h2><div class="rejilla-aj">
+          <label class="casilla"><input type="checkbox" id="a-rec-pagar" ${a.contra && (a.contra.zonas || []).includes("tienda") ? "checked" : ""}> Dejar que paguen al recoger (sin recargo)</label>
+          <label class="casilla"><input type="checkbox" id="a-rec-tarjeta" ${a.recoger && a.recoger.tarjeta ? "checked" : ""}> Aceptamos tarjeta en la tienda</label>
+          <div class="campo"><label for="a-rec-dir">Dirección de la tienda</label><input class="entrada-texto" id="a-rec-dir" maxlength="120" value="${esc((a.recoger && a.recoger.direccion) || "")}"></div>
+          <div class="campo"><label for="a-rec-hor">Horario para recoger</label><input class="entrada-texto" id="a-rec-hor" maxlength="80" value="${esc((a.recoger && a.recoger.horario) || "")}"></div>
+        </div></section>
         <section class="tarjeta-p"><h2 class="con-acc">Formas de entrega <button type="button" class="btn claro chico" id="mas-zona">${ico("mas")} Agregar</button></h2><div class="zonas-ed">${a.zonas.map((z, i) => `<div class="zona-ed">
           <div class="campo"><label for="z-n-${i}">Nombre</label><input class="entrada-texto" id="z-n-${i}" data-z="${i}" data-c="nombre" value="${esc(z.nombre)}"></div>
           <div class="campo"><label for="z-p-${i}">Precio (Q)</label><input class="entrada-texto" id="z-p-${i}" data-z="${i}" data-c="precio" inputmode="decimal" value="${z.precio}"></div>
@@ -940,7 +1040,8 @@ VISTAS.ajustes = el => {
     a.apartadoHoras = Math.min(168, Math.max(1, Math.round(n("a-horas") || 48)));
     a.oferta = { activo: $("#a-of-act").checked, texto: $("#a-of-txt").value.trim(), hasta: $("#a-of-fin").value };
     a.metaMes = Math.max(0, n("a-meta") || 0);
-    a.contra = { activo: $("#a-contra").checked, recargo: Math.max(0, n("a-recargo") || 0), zonas: $$("[data-contra-z]").filter(x => x.checked).map(x => x.dataset.contraZ) };
+    a.contra = { activo: $("#a-contra").checked || $("#a-rec-pagar").checked, recargo: Math.max(0, n("a-recargo") || 0), zonas: [...$$("[data-contra-z]").filter(x => x.checked && $("#a-contra").checked).map(x => x.dataset.contraZ), ...($("#a-rec-pagar").checked ? ["tienda"] : [])] };
+    a.recoger = { direccion: $("#a-rec-dir").value.trim(), horario: $("#a-rec-hor").value.trim(), tarjeta: $("#a-rec-tarjeta").checked };
     if (a.whatsapp.length < 11) { aviso("El WhatsApp debe llevar 502 y 8 dígitos.", { tipo: "mal" }); return; }
     CMB.guardarAjustes(a);
     aviso("Ajustes guardados. La tienda ya los usa.");
@@ -987,4 +1088,10 @@ CMB.on(info => {
   if (!editando) repintar(); else pintarInsignias();
 });
 
-armar();
+window.PANEL = {
+  VISTAS, INSIGNIAS, TAREAS, MENU, PERMISOS, NOMBRE_ROL,
+  get rol() { return rol; }, get usuario() { return usuario; },
+  $, $$, ico, esc, Q, fecha, dia, img, imprimir, aviso, abrir, cerrar, preguntar, verImagen, repintar, pintar, abrirPedido,
+  sinAcentos, digitos, chipEstado, chipPed, nombreEstado, zonaN, catN, piezasDe, porConfirmar, leer, guardar, VENDIDO, campanita
+};
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", armar); else setTimeout(armar, 0);

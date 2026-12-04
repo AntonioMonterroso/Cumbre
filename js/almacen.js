@@ -181,6 +181,8 @@ window.CMB = (() => {
       if (p.demo) ordenarEventos(p);
     }
     S.ajustes = { ...copia(D.ajustes), ...S.ajustes };
+    semilla(azar(20261203));
+    sembrarAnalitica(azar(20261204));
     vencer();
     escribir(false);
   }
@@ -264,7 +266,7 @@ window.CMB = (() => {
     let envio = zona ? zona.precio : 0;
     const gratis = zona && zona.id !== "tienda" && aj.envioGratis && neto >= aj.envioGratis;
     if (gratis) envio = 0;
-    const recargo = metodo === "contra" && contraPermitida(aj, zonaId) ? Number((aj.contra || {}).recargo || 0) : 0;
+    const recargo = metodo === "contra" && zonaId !== "tienda" && contraPermitida(aj, zonaId) ? Number((aj.contra || {}).recargo || 0) : 0;
     return { lineas, subtotal, kit, cupon, envio, recargo, gratis: !!gratis, zona, neto, total: redondear(neto + envio + recargo), faltaGratis: aj.envioGratis ? Math.max(0, redondear(aj.envioGratis - neto)) : 0 };
   }
 
@@ -346,19 +348,19 @@ window.CMB = (() => {
     if (activo(antes) && ["pagado", "preparando", "enviado", "entregado"].includes(estado)) {
       for (const it of p.items) {
         const q = producto(it.id); if (!q) continue;
-        const k = llave(it.color, it.talla);
-        q.stock[k] = Math.max(0, (q.stock[k] || 0) - it.cant);
+        moverStock(it.id, llave(it.color, it.talla), -it.cant, "venta", p.codigo, "");
         apartar(q, it, -1);
       }
     }
     if (activo(antes) && (estado === "cancelado" || estado === "vencido")) liberar(p);
     if (!activo(antes) && antes !== "cancelado" && antes !== "vencido" && estado === "cancelado" && extra.devolver) {
-      for (const it of p.items) { const q = producto(it.id); if (q) q.stock[llave(it.color, it.talla)] += it.cant; }
+      for (const it of p.items) moverStock(it.id, llave(it.color, it.talla), it.cant, "devolucion", p.codigo, "Pedido cancelado");
     }
     if (estado === "recibido" && antes === "revision") p.comprobante = p.comprobante ? { ...p.comprobante, rechazado: extra.nota || "" } : null;
     if (extra.guia != null) p.guia = extra.guia;
     p.estado = estado;
-    p.eventos.push({ e: estado, t: ahora(), quien: extra.quien || "CUMBRE", nota: extra.nota || "" });
+    p.eventos.push({ e: estado, t: ahora(), quien: extra.quien || quienSoy(), nota: extra.nota || "" });
+    if ((extra.quien || "") !== "Cliente") anotar("Cambió estado a " + estadoN(estado), codigo);
     escribir(true, { tipo: "estado", codigo, estado });
   }
 
@@ -397,6 +399,7 @@ window.CMB = (() => {
       if (q.apartado[k] == null) q.apartado[k] = 0;
     }
     if (i >= 0) S.productos[i] = q; else S.productos.push(q);
+    anotar(i >= 0 ? "Editó producto" : "Creó producto", q.nombre);
     escribir(true, { tipo: "producto", id: q.id });
   }
 
@@ -412,8 +415,9 @@ window.CMB = (() => {
     if (!p) return;
     const antes = p.stock[k] || 0;
     p.stock[k] = Math.max(0, Math.round(nuevo));
-    S.movimientos.unshift({ t: ahora(), id, nombre: p.nombre, k, antes, despues: p.stock[k], motivo, quien });
-    S.movimientos = S.movimientos.slice(0, 300);
+    S.movimientos.unshift({ t: ahora(), id, nombre: p.nombre, k, antes, despues: p.stock[k], motivo, quien: quien || quienSoy(), tipo: "ajuste", ref: "" });
+    S.movimientos = S.movimientos.slice(0, 1500);
+    anotar("Ajustó inventario", `${p.nombre} ${k.replace("|", " ")}: ${antes} → ${p.stock[k]}`);
     escribir(true, { tipo: "stock", id });
   }
 
@@ -421,21 +425,321 @@ window.CMB = (() => {
     S = leer() || S;
     const i = S.cupones.findIndex(x => x.codigo === (original || c.codigo));
     if (i >= 0) S.cupones[i] = c; else S.cupones.push(c);
+    anotar("Guardó cupón", c.codigo);
     escribir(true, { tipo: "cupon" });
   }
   function quitarCupon(codigo) {
     S = leer() || S;
     S.cupones = S.cupones.filter(x => x.codigo !== codigo);
+    anotar("Quitó cupón", codigo);
     escribir(true, { tipo: "cupon" });
   }
   function guardarAjustes(a) {
     S = leer() || S;
     S.ajustes = a;
+    anotar("Cambió los ajustes");
     escribir(true, { tipo: "ajustes" });
   }
   function restablecer() {
     S = sembrar();
+    semilla(azar(20261203));
     escribir(true, { tipo: "todo" });
+  }
+
+  const CONTENIDO = {
+    antetitulo: "Tu equipo. Tu reto. Tu cima.",
+    linea1: "Supera tus",
+    linea2: "límites.",
+    linea3: "Conquista tu",
+    rotan: ["cima.", "ruta.", "meta.", "récord."],
+    bajada: "Running, gym, calcetas y accesorios. Escoge tu talla, arma tu kit y te lo llevamos a cualquier departamento.",
+    fotos: [{ id: "1538805060514-97d9cc17730c", pos: "50% 50%" }, { id: "1502224562085-639556652f33", pos: "50% 60%" }, { id: "1602619075660-d0f5459cb189", pos: "35% 62%" }, { id: "1552674605-db6ffd4facb5", pos: "50% 58%" }, { id: "1581889470536-467bdbe30cd0", pos: "50% 62%" }, { id: "1553012547-284d8c582b1f", pos: "78% 45%" }],
+    franja1: ["Supera tus límites", "Conquista tu cima"],
+    franja2: ["Running", "Gym", "Calcetas", "Accesorios"],
+    catTitulo: "Entrena a tu manera",
+    catTexto: "Cuatro líneas, una misma idea: equipo que aguante el ritmo que le pongas.",
+    categorias: {},
+    destacados: [],
+    anuncio: { activo: false, texto: "" }
+  };
+  const MENSAJES = {
+    recibido: "Hola {nombre}, recibimos tu pedido {codigo} por {total}. Te apartamos tus tallas {horas} horas mientras haces la transferencia. Sigue tu pedido aquí: {enlace}",
+    recordatorio: "Hola {nombre}, tu pedido {codigo} por {total} sigue apartado hasta {vence}. Cuando transfieras, sube el comprobante aquí: {enlace}",
+    revision: "Hola {nombre}, ya tenemos tu comprobante del pedido {codigo}. Lo revisamos y te avisamos en cuanto quede aprobado.",
+    pagado: "Hola {nombre}, tu pago del pedido {codigo} quedó aprobado. Ya lo estamos preparando.",
+    preparando: "Hola {nombre}, estamos empacando tu pedido {codigo}. Te avisamos cuando salga.",
+    enviado: "Hola {nombre}, tu pedido {codigo} ya va en camino. Guía: {guia}. Puedes seguirlo aquí: {enlace}",
+    entregado: "Hola {nombre}, ¿cómo te fue con tu pedido {codigo}? Si quieres, déjanos tu reseña aquí: {enlace}",
+    cancelado: "Hola {nombre}, tu pedido {codigo} quedó cancelado. Si fue un error, escríbenos y lo arreglamos.",
+    contra: "Hola {nombre}, confirmamos tu pedido {codigo} contra entrega. Ten listo {total} en efectivo al recibir."
+  };
+
+  function semilla(r) {
+    const prov = [
+      { id: "pv1", nombre: "Textiles del Valle", contacto: "Rosa Aguilar", tel: "50222334455", correo: "ventas@textilesdelvalle.gt", nit: "4587123-1", dias: 5, cats: ["calcetas"], nota: "Calcetas y medias. Pedido mínimo 24 pares.", activo: true },
+      { id: "pv2", nombre: "Importadora Sprint", contacto: "Javier Monzón", tel: "50233445566", correo: "pedidos@sprint.gt", nit: "7741230-5", dias: 10, cats: ["running"], nota: "Running y cinturones. Paga 50 % al pedir.", activo: true },
+      { id: "pv3", nombre: "Gym Pro Distribuciones", contacto: "Andrea Solís", tel: "50244556677", correo: "andrea@gympro.gt", nit: "3369874-2", dias: 7, cats: ["gym", "accesorios"], nota: "Guantes, bandas y accesorios.", activo: true }
+    ];
+    const provDe = p => (prov.find(v => v.cats.includes(p.cat)) || prov[2]).id;
+    for (const p of S.productos) {
+      if (p.costo == null) p.costo = Math.round(p.precio * (0.42 + r() * 0.12));
+      if (!p.proveedor) p.proveedor = provDe(p);
+    }
+    if (!S.proveedores) S.proveedores = prov;
+    if (!S.compras) {
+      const lineasDe = (pid, n) => {
+        const p = S.productos.filter(x => x.proveedor === pid).slice(0, n);
+        return p.map(x => ({ id: x.id, color: x.colores[0].n, talla: x.tallas[0], cant: 6 + Math.floor(r() * 10), costo: x.costo }));
+      };
+      const l1 = lineasDe("pv1", 2), l2 = lineasDe("pv3", 3), l3 = lineasDe("pv2", 2);
+      S.compras = [
+        { id: "OC-101", proveedor: "pv1", t: ahora() - 24 * 864e5, estado: "recibida", lineas: l1.map(x => ({ ...x, recibido: x.cant })), nota: "", pagada: true, quien: "Dueño", recibida: ahora() - 19 * 864e5 },
+        { id: "OC-102", proveedor: "pv3", t: ahora() - 6 * 864e5, estado: "parcial", lineas: l2.map((x, i) => ({ ...x, recibido: i === 0 ? x.cant : 0 })), nota: "Faltaron dos estilos, llegan la otra semana.", pagada: false, quien: "Dueño" },
+        { id: "OC-103", proveedor: "pv2", t: ahora() - 1 * 864e5, estado: "enviada", lineas: l3.map(x => ({ ...x, recibido: 0 })), nota: "", pagada: false, quien: "Dueño" }
+      ];
+      S.seqCompra = 103;
+    }
+    if (!S.gastos) {
+      const h = new Date();
+      const f = (m, d) => new Date(h.getFullYear(), h.getMonth() + m, d).toISOString().slice(0, 10);
+      const g = [];
+      for (const m of [-1, 0]) {
+        const lim = m === 0 ? Math.max(1, h.getDate()) : 28;
+        g.push(
+          { id: "g" + (m + 2) + "a", fecha: f(m, Math.min(1, lim)), cat: "Alquiler", concepto: "Bodega zona 12", monto: 1800 },
+          { id: "g" + (m + 2) + "b", fecha: f(m, Math.min(5, lim)), cat: "Publicidad", concepto: "Anuncios en Instagram", monto: 650 },
+          { id: "g" + (m + 2) + "c", fecha: f(m, Math.min(8, lim)), cat: "Empaques", concepto: "Bolsas y cajas con logo", monto: 320 },
+          { id: "g" + (m + 2) + "d", fecha: f(m, Math.min(12, lim)), cat: "Mensajería", concepto: "Envíos al interior", monto: 540 },
+          { id: "g" + (m + 2) + "e", fecha: f(m, Math.min(15, lim)), cat: "Servicios", concepto: "Internet y teléfono", monto: 299 }
+        );
+      }
+      S.gastos = g.map(x => ({ ...x, quien: "Dueño" }));
+    }
+    if (!S.cierres) S.cierres = [];
+    if (!S.devoluciones) {
+      S.devoluciones = [];
+      const ent = S.pedidos.filter(p => p.estado === "entregado").slice(-2);
+      ent.forEach((p, i) => {
+        const it = p.items[0];
+        const prod = S.productos.find(x => x.id === it.id);
+        const otra = prod ? prod.tallas.find(t => t !== it.talla) : null;
+        const cambio = i === 0 && otra;
+        S.devoluciones.push({
+          id: "DV-" + (11 + i), codigo: p.codigo, cliente: { nombre: p.cliente.nombre, tel: p.cliente.tel },
+          tipo: cambio ? "cambio" : "devolucion",
+          items: [{ id: it.id, nombre: it.nombre, color: it.color, talla: it.talla, cant: 1, precio: it.precio, tallaNueva: cambio ? otra : "" }],
+          motivo: cambio ? "Me quedó pequeña." : "No era lo que esperaba.",
+          estado: i === 0 ? "pendiente" : "completada",
+          reembolso: cambio ? 0 : it.precio,
+          t: ahora() - (i === 0 ? 1 : 9) * 864e5,
+          eventos: [{ e: "pendiente", t: ahora() - (i === 0 ? 1 : 9) * 864e5, quien: "Cliente" }].concat(i === 0 ? [] : [{ e: "completada", t: ahora() - 7 * 864e5, quien: "Dueño" }])
+        });
+      });
+      S.seqDev = 12;
+    }
+    if (!S.usuarios) S.usuarios = [
+      { id: "u1", nombre: "Dueño", rol: "dueno", pin: "1111", activo: true },
+      { id: "u2", nombre: "Ventas", rol: "ventas", pin: "2222", activo: true },
+      { id: "u3", nombre: "Bodega", rol: "bodega", pin: "3333", activo: true }
+    ];
+    if (!S.bitacora) S.bitacora = [];
+    if (!S.ajustes.recoger) {
+      S.ajustes.recoger = { direccion: "Diagonal 6, 12-42, zona 10, Ciudad de Guatemala", horario: "Lunes a sábado, de 9:00 a 18:00", tarjeta: true };
+      S.ajustes.contra = { ...(S.ajustes.contra || {}), zonas: [...new Set([...((S.ajustes.contra || {}).zonas || []), "tienda"])] };
+    }
+    S.contenido = { ...copia(CONTENIDO), ...(S.contenido || {}) };
+    S.mensajes = { ...copia(MENSAJES), ...(S.mensajes || {}) };
+    for (const m of S.movimientos) if (!m.tipo) m.tipo = "ajuste";
+    for (const p of S.pedidos) if (p.envio && typeof p.envio === "object") { p.despacho = { ...p.envio, ...(p.despacho || {}) }; p.envio = 0; }
+  }
+
+  function quienSoy() {
+    try { const u = JSON.parse(sessionStorage.getItem("cumbre.usuario")); if (u && u.nombre) return u.nombre; } catch (e) {}
+    return "CUMBRE";
+  }
+  function anotar(accion, detalle = "", quien) {
+    S.bitacora = S.bitacora || [];
+    S.bitacora.unshift({ t: ahora(), quien: quien || quienSoy(), accion, detalle: String(detalle || "").slice(0, 300) });
+    S.bitacora = S.bitacora.slice(0, 600);
+  }
+  function registrar(accion, detalle) {
+    S = leer() || S;
+    anotar(accion, detalle);
+    escribir(true, { tipo: "bitacora" });
+  }
+  function lista(col) { return S[col] || []; }
+  function guardarEn(col, obj, accion) {
+    S = leer() || S;
+    S[col] = S[col] || [];
+    if (!obj.id) obj.id = col.slice(0, 2) + Date.now().toString(36);
+    const i = S[col].findIndex(x => x.id === obj.id);
+    if (i >= 0) S[col][i] = obj; else S[col].unshift(obj);
+    if (accion) anotar(accion, obj.nombre || obj.concepto || obj.id);
+    escribir(true, { tipo: col, id: obj.id });
+    return obj;
+  }
+  function quitarDe(col, id, accion) {
+    S = leer() || S;
+    const x = (S[col] || []).find(o => o.id === id);
+    S[col] = (S[col] || []).filter(o => o.id !== id);
+    if (accion && x) anotar(accion, x.nombre || x.concepto || x.id);
+    escribir(true, { tipo: col, id });
+  }
+  function moverStock(id, k, cant, tipo, ref, nota) {
+    const p = producto(id);
+    if (!p) return null;
+    const antes = p.stock[k] || 0;
+    p.stock[k] = Math.max(0, antes + Math.round(cant));
+    if (p.apartado[k] == null) p.apartado[k] = 0;
+    const m = { t: ahora(), id, nombre: p.nombre, k, antes, despues: p.stock[k], tipo, motivo: nota || "", ref: ref || "", quien: quienSoy() };
+    S.movimientos.unshift(m);
+    S.movimientos = S.movimientos.slice(0, 1500);
+    return m;
+  }
+  function mover({ id, k, cant, tipo = "ajuste", ref = "", nota = "" }) {
+    S = leer() || S;
+    const m = moverStock(id, k, cant, tipo, ref, nota);
+    if (m) { anotar("Movió inventario", `${m.nombre} ${k.replace("|", " ")}: ${m.antes} → ${m.despues}`); escribir(true, { tipo: "stock", id }); }
+    return m;
+  }
+  function recibirCompra(idCompra, recibidos, nota) {
+    S = leer() || S;
+    const c = (S.compras || []).find(x => x.id === idCompra);
+    if (!c) return null;
+    c.lineas.forEach((l, i) => {
+      const n = Math.max(0, Math.round(recibidos[i] || 0));
+      if (!n) return;
+      l.recibido = (l.recibido || 0) + n;
+      const p = producto(l.id);
+      if (p && l.costo) {
+        const total = Object.values(p.stock).reduce((a, b) => a + b, 0);
+        p.costo = Math.round(((p.costo || l.costo) * total + l.costo * n) / Math.max(1, total + n) * 100) / 100;
+      }
+      moverStock(l.id, llave(l.color, l.talla), n, "compra", c.id, nota || "");
+    });
+    c.estado = c.lineas.every(l => (l.recibido || 0) >= l.cant) ? "recibida" : c.lineas.some(l => l.recibido) ? "parcial" : c.estado;
+    if (c.estado === "recibida") c.recibida = ahora();
+    anotar("Recibió mercadería", c.id);
+    escribir(true, { tipo: "compras", id: c.id });
+    return c;
+  }
+  function nuevaCompra(c) {
+    S = leer() || S;
+    S.seqCompra = (S.seqCompra || 100) + 1;
+    const oc = { id: "OC-" + S.seqCompra, t: ahora(), estado: c.estado || "borrador", pagada: false, nota: "", quien: quienSoy(), ...c };
+    oc.lineas = (oc.lineas || []).map(l => ({ recibido: 0, ...l }));
+    S.compras = S.compras || [];
+    S.compras.unshift(oc);
+    anotar("Creó orden de compra", oc.id);
+    escribir(true, { tipo: "compras", id: oc.id });
+    return oc;
+  }
+  function actualizarPedido(codigo, cambios, accion) {
+    S = leer() || S;
+    const p = pedido(codigo);
+    if (!p) return null;
+    for (const [k, v] of Object.entries(cambios)) {
+      if (v && typeof v === "object" && !Array.isArray(v) && p[k] && typeof p[k] === "object") p[k] = { ...p[k], ...v };
+      else p[k] = v;
+    }
+    if (accion) anotar(accion, codigo);
+    escribir(true, { tipo: "pedido", codigo });
+    return p;
+  }
+  function pedirDevolucion({ codigo, tel, tipo, items, motivo }) {
+    S = leer() || S;
+    const p = buscarPedido(codigo, tel);
+    if (!p || p.estado !== "entregado") return { error: "Solo se puede pedir con un pedido entregado." };
+    const ent = [...p.eventos].reverse().find(e => e.e === "entregado");
+    if (ent && ahora() - ent.t > 15 * 864e5) return { error: "Ya pasaron los 15 días para cambios." };
+    S.devoluciones = S.devoluciones || [];
+    if (S.devoluciones.some(d => d.codigo === p.codigo && (d.estado === "pendiente" || d.estado === "aprobada"))) return { error: "Ya tienes una solicitud abierta para este pedido." };
+    S.seqDev = Math.max(S.seqDev || 10, ...S.devoluciones.map(x => parseInt(String(x.id).replace(/\D/g, ""), 10) || 0)) + 1;
+    const d = {
+      id: "DV-" + S.seqDev, codigo: p.codigo, cliente: { nombre: p.cliente.nombre, tel: p.cliente.tel }, tipo,
+      items: items.map(i => { const it = p.items.find(x => x.id === i.id && x.color === i.color && x.talla === i.talla) || p.items[0]; return { id: it.id, nombre: it.nombre, color: it.color, talla: it.talla, cant: Math.min(it.cant, i.cant || 1), precio: it.precio, tallaNueva: i.tallaNueva || "" }; }),
+      motivo: String(motivo || "").slice(0, 400), estado: "pendiente", reembolso: 0, t: ahora(), eventos: [{ e: "pendiente", t: ahora(), quien: "Cliente" }]
+    };
+    if (tipo === "devolucion") d.reembolso = d.items.reduce((a, i) => a + i.precio * i.cant, 0);
+    S.devoluciones.unshift(d);
+    escribir(true, { tipo: "devolucion-nueva", id: d.id, codigo: p.codigo });
+    return { devolucion: d };
+  }
+  function devolucionesDe(codigo) { return (S.devoluciones || []).filter(d => d.codigo === codigo); }
+  function resolverDevolucion(id, estado, extra = {}) {
+    S = leer() || S;
+    const d = (S.devoluciones || []).find(x => x.id === id);
+    if (!d) return null;
+    if (estado === "completada" && d.estado !== "completada") {
+      for (const i of d.items) {
+        moverStock(i.id, llave(i.color, i.talla), i.cant, d.tipo === "cambio" ? "cambio" : "devolucion", d.id, d.tipo === "cambio" ? "Regresó para cambio" : "Devolución del cliente");
+        if (d.tipo === "cambio" && i.tallaNueva) moverStock(i.id, llave(i.color, i.tallaNueva), -i.cant, "cambio", d.id, "Salió en cambio de talla");
+      }
+    }
+    if (extra.reembolso != null) d.reembolso = extra.reembolso;
+    d.estado = estado;
+    d.eventos.push({ e: estado, t: ahora(), quien: quienSoy(), nota: extra.nota || "" });
+    anotar(estado === "rechazada" ? "Rechazó solicitud" : estado === "aprobada" ? "Aprobó solicitud" : "Cerró solicitud", d.id);
+    escribir(true, { tipo: "devoluciones", id });
+    return d;
+  }
+  function guardarContenido(c) {
+    S = leer() || S;
+    S.contenido = { ...S.contenido, ...c };
+    anotar("Cambió el contenido de la tienda");
+    escribir(true, { tipo: "contenido" });
+  }
+  function guardarMensajes(m) {
+    S = leer() || S;
+    S.mensajes = { ...S.mensajes, ...m };
+    anotar("Cambió las plantillas de mensajes");
+    escribir(true, { tipo: "mensajes" });
+  }
+  function textoMensaje(clave, p, extra = {}) {
+    const plantilla = (S.mensajes || {})[clave] || "";
+    const enlace = location.origin + location.pathname.replace(/[^/]*$/, "") + "index.html?pedido=" + seguimiento(p);
+    const venc = new Date(vence(p)).toLocaleString("es-GT", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const datos = { nombre: p.cliente.nombre.split(" ")[0], codigo: p.codigo, total: Q(p.total), guia: p.guia || "por confirmar", enlace, horas: S.ajustes.apartadoHoras, vence: venc, ...extra };
+    return plantilla.replace(/\{(\w+)\}/g, (m, k) => datos[k] != null ? String(datos[k]) : m);
+  }
+  function verificarPin(id, pin) {
+    const u = (S.usuarios || []).find(x => x.id === id && x.activo);
+    return u && String(u.pin) === String(pin) ? u : null;
+  }
+
+  const LLAVE_AN = "cumbre.analitica";
+  let sesionAn = null;
+  function leerAn() { try { return JSON.parse(localStorage.getItem(LLAVE_AN)) || []; } catch (e) { return []; } }
+  function evento(tipo, datos = {}) {
+    try {
+      if (!sesionAn) { sesionAn = sessionStorage.getItem("cumbre.ses") || Date.now().toString(36) + Math.random().toString(36).slice(2, 6); sessionStorage.setItem("cumbre.ses", sesionAn); }
+      const l = leerAn();
+      l.push({ t: ahora(), tipo, s: sesionAn, ...datos });
+      localStorage.setItem(LLAVE_AN, JSON.stringify(l.slice(-4000)));
+    } catch (e) {}
+  }
+  function sembrarAnalitica(r) {
+    if (localStorage.getItem(LLAVE_AN)) return;
+    const l = [];
+    const busq = ["calcetas", "guantes", "cinturon", "botella", "tenis", "short", "licra", "rodillera", "banda", "toalla", "mochila"];
+    const secciones = ["portada", "categorias", "tienda", "kit", "consulta"];
+    for (let i = 0; i < 260; i++) {
+      const s = "d" + i.toString(36);
+      const t0 = ahora() - Math.floor(r() * 30) * 864e5 - Math.floor(r() * 86400) * 1000;
+      l.push({ t: t0, tipo: "visita", s, origen: ["instagram", "directo", "whatsapp", "google"][Math.floor(r() * 4)] });
+      const nv = 1 + Math.floor(r() * 4);
+      for (let k = 0; k < nv; k++) { const p = S.productos[Math.floor(r() * S.productos.length)]; l.push({ t: t0 + k * 30000, tipo: "ver", s, id: p.id }); }
+      if (r() < 0.3) { const q = busq[Math.floor(r() * busq.length)]; l.push({ t: t0 + 9000, tipo: "buscar", s, q, n: ["tenis", "short", "licra", "rodillera", "mochila"].includes(q) ? 0 : 1 + Math.floor(r() * 4) }); }
+      const agrega = r() < 0.42;
+      if (agrega) { const p = S.productos[Math.floor(r() * S.productos.length)]; l.push({ t: t0 + 60000, tipo: "agregar", s, id: p.id }); }
+      const paga = agrega && r() < 0.55;
+      if (paga) l.push({ t: t0 + 120000, tipo: "pago", s });
+      if (paga && r() < 0.62) l.push({ t: t0 + 300000, tipo: "compra", s });
+      else if (agrega) { const p = S.productos[Math.floor(r() * S.productos.length)]; l.push({ t: t0 + 200000, tipo: "abandono", s, total: p.precio * (1 + Math.floor(r() * 2)), piezas: 1 + Math.floor(r() * 3), ids: [p.id] }); }
+      l.push({ t: t0 + 310000, tipo: "salida", s, donde: secciones[Math.min(secciones.length - 1, Math.floor(r() * r() * secciones.length * 1.6))] });
+    }
+    l.sort((a, b) => a.t - b.t);
+    try { localStorage.setItem(LLAVE_AN, JSON.stringify(l)); } catch (e) {}
   }
 
   function fmt(n) { return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -462,9 +766,20 @@ window.CMB = (() => {
     get pedidos() { return S.pedidos; },
     get movimientos() { return S.movimientos; },
     get resenas() { return S.resenas || []; },
+    get proveedores() { return S.proveedores || []; },
+    get compras() { return S.compras || []; },
+    get gastos() { return S.gastos || []; },
+    get cierres() { return S.cierres || []; },
+    get devoluciones() { return S.devoluciones || []; },
+    get usuarios() { return S.usuarios || []; },
+    get bitacora() { return S.bitacora || []; },
+    get contenido() { return S.contenido; },
+    get mensajes() { return S.mensajes; },
+    get analitica() { return leerAn(); },
     categorias: D.categorias, estados: D.estados, guia: D.tallasGuia, kitIds: D.kit,
     on, producto, precioDe, disponible, totalDisponible, llave, calcular, pedir, pedido, buscarPedido, seguimiento, porSeguimiento, pedidosDeTel,
     adjuntarComprobante, cambiarEstado, guardarProducto, nuevoId, ajustarStock, guardarCupon, quitarCupon,
-    guardarAjustes, restablecer, vence, agregarResena, resenaEstado, resenasDe, promedio, contraPermitida: z => contraPermitida(S.ajustes, z), fmt, Q, estadoN, estadoCorto, hexDe, waUrl, esc, recargar: () => { S = leer() || S; }
+    guardarAjustes, restablecer, vence, agregarResena, resenaEstado, resenasDe, promedio, contraPermitida: z => contraPermitida(S.ajustes, z), fmt, Q, estadoN, estadoCorto, hexDe, waUrl, esc,
+    lista, guardarEn, quitarDe, anotar, registrar, mover, recibirCompra, nuevaCompra, actualizarPedido, pedirDevolucion, devolucionesDe, resolverDevolucion, guardarContenido, guardarMensajes, textoMensaje, verificarPin, evento, quienSoy, recargar: () => { S = leer() || S; }
   };
 })();

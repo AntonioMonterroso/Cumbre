@@ -1390,3 +1390,25 @@ body.listo .barra.oculta { translate: -50% calc(-100% - 24px); box-shadow: none;
 .polvo { position: absolute; z-index: 2; width: 0; height: 0; pointer-events: none; }
 .polvo i { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 999px; background: #cfe9d9; opacity: 0; }
 .envio-meta.viaja .envio-txt .icono { will-change: transform, filter; }
+.anuncio { margin-bottom: var(--s3); }
+.anuncio-punto { position: relative; width: 7px; height: 7px; border-radius: 999px; background: var(--rosa); flex: none; }
+@media (prefers-reduced-motion: no-preference) { .anuncio-punto::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--rosa); animation: latido-punto 2.4s var(--ease-out) infinite; } }
+.recoger-info { display: flex; align-items: center; gap: 8px; margin: calc(var(--s2) * -1) 0 var(--s4); color: var(--suave); font-size: var(--t-s); }
+.recoger-info .icono { width: 16px; height: 16px; color: var(--rosa-osc); flex: none; }
+.cambio-ped { display: grid; gap: var(--s3); margin-top: var(--s5); padding: var(--s4); border-radius: 16px; background: var(--tiza); }
+.cambio-ped h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--t-m); font-weight: 800; }
+.cambio-ped h3 .icono { width: 18px; height: 18px; color: var(--rosa-osc); }
+.cambio-ped > p { margin: 0; color: var(--suave); font-size: var(--t-s); }
+.cambio-ped > .btn { justify-self: start; }
+.cambio-sol { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cambio-forma { display: grid; gap: var(--s4); }
+.cambio-forma[hidden] { display: none; }
+.cambio-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.cambio-tipo label, .cambio-item { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1.5px solid var(--linea); border-radius: 14px; background: #fff; cursor: pointer; transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.cambio-tipo label:has(input:checked), .cambio-item:has(input:checked) { border-color: var(--carbon); box-shadow: 0 0 0 3px rgba(246, 166, 200, 0.35); }
+.cambio-tipo span, .cambio-item span { display: grid; min-width: 0; flex: 1; }
+.cambio-tipo small, .cambio-item small { color: var(--suave); font-size: var(--t-xs); }
+.cambio-items { display: grid; gap: var(--s2); }
+.cambio-item .selector { width: auto; min-width: 84px; min-height: 40px; }
+.cambio-item .selector[hidden] { display: none; }
+@media (max-width: 440px) { .cambio-tipo { grid-template-columns: 1fr; } .cambio-item { flex-wrap: wrap; } }

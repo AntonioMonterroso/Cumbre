@@ -305,6 +305,8 @@ function agregar(id, color, talla, cant = 1, silencio = false, origen = null) {
   if (x) x.cant += cant; else carrito.push({ id, color, talla, cant });
   ultimaClave = id + "|" + color + "|" + talla;
   guardarCarrito();
+  CMB.evento("agregar", { id });
+  compraHecha = false;
   if (origen) volar(origen);
   if (!silencio) aviso(`<b>${esc(p.nombre)}</b> en tu canasta`, { img: imagenDe(p, color), accion: "Ver canasta", fn: abrirCarrito });
   return true;
@@ -317,7 +319,8 @@ function primeraVariante(p) {
 }
 
 function pintarCategorias() {
-  const cats = CMB.categorias;
+  const extra = (CMB.contenido || {}).categorias || {};
+  const cats = CMB.categorias.map(c => ({ ...c, frase: (extra[c.id] && extra[c.id].frase) || c.frase, foto: extra[c.id] && extra[c.id].foto ? (/^https?:/.test(extra[c.id].foto) ? extra[c.id].foto : FOTO_U(extra[c.id].foto) + "?auto=format&fit=crop&w=1100&h=1300&q=80") : c.foto }));
   $("#lista-categorias").innerHTML = cats.map(c => {
     const n = CMB.productos.filter(p => p.activo && p.cat === c.id).length;
     return `<button class="cat" data-cat="${c.id}"><span class="cuantos">${n} productos</span><img alt="" src="${esc(c.foto || "")}" loading="lazy" decoding="async"><h3>${esc(c.nombre)}</h3><p>${esc(c.frase)}</p></button>`;
@@ -435,7 +438,14 @@ $("#chips-cat").addEventListener("click", e => {
   pintarTienda();
 });
 const sinAcentos = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-$("#buscar").addEventListener("input", e => { filtro.texto = e.target.value; pintarRejilla(); });
+let relojBusca = 0;
+$("#buscar").addEventListener("input", e => {
+  filtro.texto = e.target.value;
+  pintarRejilla();
+  clearTimeout(relojBusca);
+  const q = e.target.value.trim().toLowerCase();
+  if (q.length >= 3) relojBusca = setTimeout(() => CMB.evento("buscar", { q, n: lista().length }), 1200);
+});
 $("#orden").addEventListener("change", e => { filtro.orden = e.target.value; pintarRejilla(); });
 $("#limpiar").addEventListener("click", () => {
   Object.assign(filtro, { cat: "", texto: "", max: null });
@@ -868,6 +878,7 @@ function vueloCerrar() {
 function abrirFicha(id, origen = null) {
   const p = CMB.producto(id);
   if (!p) return;
+  CMB.evento("ver", { id });
   const ficha = $("#ficha");
   const yaAbierta = ficha.classList.contains("abierto");
   if (yaAbierta) { cortarVuelo(); fichaVuelo = null; }
@@ -1461,6 +1472,7 @@ const pago = { paso: 1, datos: leerLocal("cumbre.datos", {}), zona: null, pedido
 function itemsPago() { return carrito.map(x => ({ ...x })); }
 function abrirPago() {
   if (!carrito.length) return;
+  CMB.evento("pago");
   pago.pedido = null;
   const d = pago.datos;
   $("#f-nombre").value = d.nombre || "";
@@ -1511,16 +1523,19 @@ function pintarMetodos() {
   const ok = CMB.contraPermitida(pago.zona);
   const c = CMB.ajustes.contra || {};
   if (!ok && pago.metodo === "contra") pago.metodo = "transferencia";
-  const zonasC = (c.zonas || []).map(id => (CMB.ajustes.zonas.find(z => z.id === id) || {}).nombre).filter(Boolean).join(" y ");
+  const zonasC = (c.zonas || []).filter(id => id !== "tienda").map(id => (CMB.ajustes.zonas.find(z => z.id === id) || {}).nombre).filter(Boolean).join(" y ");
+  const enTienda = pago.zona === "tienda";
+  const rec = CMB.ajustes.recoger || {};
   $("#metodos").innerHTML = `
     <label class="zona"><input type="radio" name="metodo" value="transferencia" ${pago.metodo === "transferencia" ? "checked" : ""}><span><b>${ico("banco", 'style="width:16px;height:16px;vertical-align:-3px"')} Transferencia bancaria</b><small>Apartamos tus tallas ${CMB.ajustes.apartadoHoras} horas mientras pagas</small></span><span class="monto">Sin recargo</span></label>
-    ${c.activo ? `<label class="zona ${ok ? "" : "apagada"}"><input type="radio" name="metodo" value="contra" ${pago.metodo === "contra" ? "checked" : ""} ${ok ? "" : "disabled"}><span><b>${ico("billete", 'style="width:16px;height:16px;vertical-align:-3px"')} Contra entrega</b><small>${ok ? "Pagas en efectivo cuando te llega" : "Solo para " + esc(zonasC || "algunas zonas")}</small></span><span class="monto">${Number(c.recargo) ? "+ " + Q(c.recargo) : "Sin recargo"}</span></label>` : ""}`;
+    ${c.activo ? `<label class="zona ${ok ? "" : "apagada"}"><input type="radio" name="metodo" value="contra" ${pago.metodo === "contra" ? "checked" : ""} ${ok ? "" : "disabled"}><span><b>${ico("billete", 'style="width:16px;height:16px;vertical-align:-3px"')} ${enTienda ? "Pagar al recoger" : "Contra entrega"}</b><small>${enTienda ? (rec.tarjeta ? "En efectivo o con tarjeta, en la tienda" : "En efectivo, en la tienda") : ok ? "Pagas en efectivo cuando te llega" : "Solo para " + esc(zonasC || "algunas zonas") + " o al recoger en tienda"}</small></span><span class="monto">${enTienda || !Number(c.recargo) ? "Sin recargo" : "+ " + Q(c.recargo)}</span></label>` : ""}`;
   notaMetodo();
   pintarResumenPago();
 }
 function notaMetodo(animar = false) {
   const nota = $("#nota-metodo");
-  nota.innerHTML = pago.metodo === "contra" ? "Te confirmamos por WhatsApp antes de enviarlo. Ten el monto exacto a mano, por favor." : `Al confirmar apartamos tus tallas por <b>${CMB.ajustes.apartadoHoras} horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.`;
+  const rec = CMB.ajustes.recoger || {};
+  nota.innerHTML = pago.metodo === "contra" && pago.zona === "tienda" ? `Te avisamos por WhatsApp cuando esté listo. Lo recoges en <b>${esc(rec.direccion || "la tienda")}</b>, ${esc((rec.horario || "").replace(/^./, x => x.toLowerCase()))}, y pagas ahí.` : pago.metodo === "contra" ? "Te confirmamos por WhatsApp antes de enviarlo. Ten el monto exacto a mano, por favor." : `Al confirmar apartamos tus tallas por <b>${CMB.ajustes.apartadoHoras} horas</b>. Te damos el código para que lo pongas en la descripción de la transferencia.`;
   const b = $("#confirmar");
   if (!b.classList.contains("procesando") && !b.classList.contains("hecho")) b.textContent = pago.metodo === "contra" ? "Confirmar pedido" : "Confirmar y apartar";
   if (animar && !reducir) nota.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: SUAVE });
@@ -1676,6 +1691,8 @@ $("#confirmar").addEventListener("click", () => {
     b.style.width = "";
     b.disabled = false;
     notaMetodo();
+    CMB.evento("compra", { codigo: r.pedido.codigo, total: r.pedido.total });
+    compraHecha = true;
     if (r.pedido.metodo === "contra") pintarListoContra(r.pedido); else pintarTransferir();
     irPaso(4);
   };
@@ -1898,7 +1915,7 @@ function pintarListoContra(ped) {
     <span class="sello">${ico("check", 'style="width:34px;height:34px"')}</span>
     <h2>Pedido confirmado</h2>
     <span class="codigo">${codigoVivo(ped.codigo)}</span>
-    <p style="margin:0;color:var(--suave);max-width:44ch">Te escribimos por WhatsApp para coordinar la entrega. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> en efectivo cuando te llegue.</p>
+    <p style="margin:0;color:var(--suave);max-width:44ch">${ped.entrega.zona === "tienda" ? `Te avisamos por WhatsApp cuando esté listo para recoger en ${esc((CMB.ajustes.recoger || {}).direccion || "la tienda")}. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> al recogerlo.` : `Te escribimos por WhatsApp para coordinar la entrega. Pagas <b style="color:var(--texto)">${Q(ped.total)}</b> en efectivo cuando te llegue.`}</p>
     ${htmlOtroCel(ped, true)}
     <div class="navegacion-pago" style="justify-content:center">
       <button class="btn claro" type="button" data-resumen="${ped.codigo}">${ico("descargar")} Resumen PDF</button>
@@ -2156,7 +2173,8 @@ function pintarMiPedido() {
   if (!p) return;
   const contra = p.metodo === "contra";
   const orden = contra ? ["recibido", "preparando", "enviado", "entregado"] : ["recibido", "revision", "pagado", "preparando", "enviado", "entregado"];
-  const nombreE = e => contra && e === "recibido" ? "Pedido confirmado" : contra && e === "entregado" ? "Entregado y pagado" : CMB.estadoN(e);
+  const recoge = p.entrega && p.entrega.zona === "tienda";
+  const nombreE = e => contra && e === "recibido" ? "Pedido confirmado" : recoge && e === "enviado" ? "Listo para recoger" : recoge && e === "entregado" ? (contra ? "Recogido y pagado" : "Recogido") : contra && e === "entregado" ? "Entregado y pagado" : CMB.estadoN(e);
   const fin = p.estado === "cancelado" || p.estado === "vencido";
   const idx = orden.indexOf(p.estado);
   const cuando = e => { const ev = [...p.eventos].reverse().find(x => x.e === e); return ev ? new Date(ev.t).toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
@@ -2179,9 +2197,10 @@ function pintarMiPedido() {
       const ya = desde == null || k < desde;
       return `<li class="${cl}${ya ? " ya" : ""}" style="--i:${ya ? 0 : k - desde}"><i>${cl === "hecho" ? ico("check", 'style="width:14px;height:14px"') : cl === "cancelado" ? ico("x", 'style="width:14px;height:14px"') : ""}</i><span><b>${nombreE(e)}</b><small>${cuando(e) || (i > idx ? "Pendiente" : "")}${e === "enviado" && p.guia ? " · Guía " + esc(p.guia) : ""}</small></span></li>`;
     }).join("")}</ol>
-    ${contra && !fin && p.estado !== "entregado" ? `<p class="aviso-kit">${ico("billete")} Pagas ${Q(p.total)} en efectivo al recibir.</p>` : ""}
+    ${contra && !fin && p.estado !== "entregado" ? `<p class="aviso-kit">${ico("billete")} ${recoge ? `Pagas ${Q(p.total)} al recoger en ${esc((CMB.ajustes.recoger || {}).direccion || "la tienda")}.` : `Pagas ${Q(p.total)} en efectivo al recibir.`}</p>` : ""}
+    ${recoge && !fin && p.estado !== "entregado" ? `<p class="recoger-info">${ico("reloj")} ${esc((CMB.ajustes.recoger || {}).horario || "")}</p>` : ""}
     ${p.estado === "recibido" && !contra ? htmlTicket(p) + htmlVence(p) + `<div style="height:var(--s4)"></div>` + htmlSubir(p) : ""}
-    ${p.estado === "entregado" ? htmlCalificar(p) : ""}
+    ${p.estado === "entregado" ? htmlCambio(p) + htmlCalificar(p) : ""}
     ${htmlOtroCel(p, false)}
     <div class="navegacion-pago" style="margin-top:var(--s5)"><button class="btn claro" type="button" data-resumen="${p.codigo}">${ico("descargar")} Resumen PDF</button><a class="btn claro" href="${CMB.waUrl(mensajeWa(p))}" target="_blank" rel="noopener">${ico("chat")} WhatsApp</a><button class="btn oscuro" data-cerrar>Listo</button></div>`;
   if (p.estado === "recibido" && !contra) activarSubir($("#mipedido"), p, () => { aviso("Comprobante enviado. Lo revisamos y te avisamos."); pintarMiPedido(); });
@@ -2193,6 +2212,60 @@ function pintarMiPedido() {
     if (li) setTimeout(() => { if (li.isConnected) chispas($("i", li), p.estado === "entregado" ? 1.6 : 1.1); }, 200 * n + 360);
   }
 }
+const NOMBRE_DEV = { pendiente: "En revisión", aprobada: "Aprobada: regresa el producto", completada: "Listo", rechazada: "No aprobada" };
+function htmlCambio(p) {
+  const ent = [...p.eventos].reverse().find(e => e.e === "entregado");
+  const dias = ent ? Math.floor((Date.now() - ent.t) / 864e5) : 0;
+  const sol = CMB.devolucionesDe(p.codigo);
+  const abierta = sol.find(d => d.estado === "pendiente" || d.estado === "aprobada");
+  const quedan = 15 - dias;
+  return `<section class="cambio-ped">
+    <h3>${ico("cambio")} Cambios y devoluciones</h3>
+    ${sol.map(d => `<p class="cambio-sol"><span class="chip-e" data-e="${d.estado === "completada" ? "entregado" : d.estado === "rechazada" ? "cancelado" : "revision"}">${esc(NOMBRE_DEV[d.estado] || d.estado)}</span> ${d.tipo === "cambio" ? "Cambio de talla" : "Devolución"} · ${esc(d.items.map(i => i.nombre + (i.tallaNueva ? " a talla " + i.tallaNueva : "")).join(", "))}</p>`).join("")}
+    ${abierta ? "" : quedan > 0 ? `<p>Tienes <b>${quedan} ${quedan === 1 ? "día" : "días"}</b> para pedir un cambio de talla o una devolución.</p><button class="btn claro chico" type="button" data-cambio="${p.codigo}">${ico("cambio")} Pedir cambio o devolución</button><form class="cambio-forma" hidden></form>` : `<p>Ya pasaron los 15 días para cambios. Si algo salió mal, escríbenos.</p>`}
+  </section>`;
+}
+function formaCambio(p) {
+  const f = $("#mipedido .cambio-forma");
+  if (!f) return;
+  f.hidden = false;
+  $("#mipedido [data-cambio]").hidden = true;
+  f.innerHTML = `
+    <div class="cambio-tipo" role="radiogroup" aria-label="Qué necesitas">
+      <label><input type="radio" name="tipo" value="cambio" checked><span><b>Cambio de talla</b><small>Te mandamos otra talla</small></span></label>
+      <label><input type="radio" name="tipo" value="devolucion"><span><b>Devolución</b><small>Te regresamos tu dinero</small></span></label>
+    </div>
+    <div class="cambio-items">${p.items.map((it, i) => { const pr = CMB.producto(it.id); const otras = pr ? pr.tallas.filter(t => t !== it.talla) : []; return `<label class="cambio-item"><input type="checkbox" name="it" value="${i}" ${i === 0 ? "checked" : ""}><span><b>${esc(it.nombre)}</b><small>${esc(it.color)} · ${esc(it.talla)} · ${it.cant} ${it.cant === 1 ? "pieza" : "piezas"}</small></span>${otras.length ? `<select class="selector" name="t${i}" aria-label="Talla nueva de ${esc(it.nombre)}">${otras.map(t => `<option>${esc(t)}</option>`).join("")}</select>` : ""}</label>`; }).join("")}</div>
+    <div class="campo"><label for="cambio-motivo">Cuéntanos qué pasó</label><textarea class="entrada-texto" id="cambio-motivo" maxlength="400" placeholder="Por ejemplo: me quedó pequeña de la cintura." required></textarea><span class="error"></span></div>
+    <div class="fila-botones"><button class="btn claro" type="button" data-cambio-no>Cancelar</button><button class="btn oscuro" type="submit">Enviar solicitud</button></div>`;
+  const tipo = () => (f.querySelector("input[name=tipo]:checked") || {}).value;
+  const verTallas = () => $$("select", f).forEach(s => { s.hidden = tipo() !== "cambio"; });
+  f.onchange = verTallas;
+  verTallas();
+  if (!reducir) f.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SUAVE });
+  $("#cambio-motivo").focus({ preventScroll: true });
+  f.querySelector("[data-cambio-no]").onclick = () => pintarMiPedido();
+  f.onsubmit = e => {
+    e.preventDefault();
+    const mot = $("#cambio-motivo").value.trim();
+    const c = $("#cambio-motivo").closest(".campo");
+    const sel = $$("input[name=it]:checked", f).map(x => Number(x.value));
+    if (mot.length < 6) { c.classList.add("mal"); $(".error", c).textContent = "Escribe un poco más, por favor."; sacudir($("#cambio-motivo")); return; }
+    if (!sel.length) { aviso("Escoge al menos un producto.", { tipo: "mal" }); return; }
+    const t = tipo();
+    const r = CMB.pedirDevolucion({ codigo: p.codigo, tel: p.cliente.tel, tipo: t, motivo: mot, items: sel.map(i => ({ id: p.items[i].id, color: p.items[i].color, talla: p.items[i].talla, cant: p.items[i].cant, tallaNueva: t === "cambio" ? ((f.elements["t" + i] || {}).value || "") : "" })) });
+    if (r.error) { aviso(r.error, { tipo: "mal" }); return; }
+    aviso("Recibimos tu solicitud. Te escribimos por WhatsApp para coordinar.");
+    pintarMiPedido();
+  };
+}
+$("#mipedido").addEventListener("click", e => {
+  const b = e.target.closest("[data-cambio]");
+  if (!b) return;
+  const p = CMB.buscarPedido(miPedido.codigo, miPedido.tel);
+  if (p) formaCambio(p);
+});
+
 let resenaRecien = null;
 function htmlCalificar(p) {
   const ids = [...new Set(p.items.map(i => i.id))];
@@ -2249,6 +2322,8 @@ CMB.on(info => {
   }
   if (info.tipo === "resena") { pintarRejilla(); if ($("#ficha").classList.contains("abierto")) pintarFicha(); }
   if (info.tipo === "ajustes" || info.tipo === "todo") iniciarOferta();
+  if (info.tipo === "contenido" || info.tipo === "todo") { textosContenido(); pintarCategorias(); pintarDestacados(); }
+  if ((info.tipo === "devoluciones" || info.tipo === "pedido") && miPedido && $("#mipedido").classList.contains("abierto") && !$("#mipedido .cambio-forma:not([hidden])")) pintarMiPedido();
   pintarPuntoPedidos();
   if ($("#mispedidos").classList.contains("abierto")) { const a = medirPeds(); pintarMisPedidos(); vivirPeds(a); }
   if (info.tipo === "producto" || info.tipo === "stock" || info.tipo === "ajustes" || info.tipo === "todo") {
@@ -2341,7 +2416,68 @@ function letrasTitulo() {
   $("#portada").style.setProperty("--fin", (450 + n * 28 + 120) + "ms");
 }
 
-const PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
+let compraHecha = false;
+(() => {
+  try {
+    if (sessionStorage.getItem("cumbre.visita")) return;
+    sessionStorage.setItem("cumbre.visita", "1");
+    const u = new URLSearchParams(location.search).get("utm_source");
+    const r = document.referrer;
+    const origen = u ? u.toLowerCase() : /instagram/.test(r) ? "instagram" : /google/.test(r) ? "google" : /whatsapp|wa\.me/.test(r) ? "whatsapp" : /facebook|fb\./.test(r) ? "facebook" : "directo";
+    CMB.evento("visita", { origen });
+  } catch (e) {}
+})();
+addEventListener("pagehide", () => {
+  const secciones = ["portada", "categorias", "tienda", "kit", "consulta"];
+  let donde = "portada", mejor = -1;
+  secciones.forEach(id => { const el = document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); const v = Math.min(innerHeight, r.bottom) - Math.max(0, r.top); if (v > mejor) { mejor = v; donde = id; } });
+  CMB.evento("salida", { donde });
+  if (carrito.length && !compraHecha) {
+    const calc = CMB.calcular(carrito, null, "", "transferencia");
+    CMB.evento("abandono", { total: calc.subtotal, piezas: carrito.reduce((a, x) => a + x.cant, 0), ids: [...new Set(carrito.map(x => x.id))] });
+  }
+});
+let PALABRAS = ["cima.", "ruta.", "meta.", "récord."];
+const FOTO_U = id => /^https?:/.test(id) ? id.split("?")[0] : "https://images.unsplash.com/photo-" + id;
+function repetir(lista, min) { const r = []; while (lista.length && r.length < min) r.push(...lista); return r; }
+function textosContenido() {
+  const c = CMB.contenido || {};
+  const ant = $(".portada-texto .antetitulo");
+  if (ant && c.antetitulo) ant.textContent = c.antetitulo;
+  const baj = $(".portada-texto .bajada");
+  if (baj && c.bajada) baj.textContent = c.bajada;
+  const f1 = $('[data-franja="-1"]'), f2 = $('[data-franja="1"]');
+  if (f1 && c.franja1 && c.franja1.length) f1.innerHTML = repetir(c.franja1, 5).map((x, i) => `<span${i % 2 ? ' class="hueca"' : ""}>${esc(x)}</span>`).join("");
+  if (f2 && c.franja2 && c.franja2.length) f2.innerHTML = repetir(c.franja2, 8).map((x, i) => `<span${i % 2 ? "" : ' class="hueca"'}>${esc(x)}</span>`).join("");
+  const ch = $("#categorias .cabeza h2"), cp = $("#categorias .cabeza p");
+  if (ch && c.catTitulo && !ch.dataset.palabras) ch.textContent = c.catTitulo;
+  if (cp && c.catTexto) cp.textContent = c.catTexto;
+  let an = $("#anuncio");
+  const ver = c.anuncio && c.anuncio.activo && c.anuncio.texto;
+  if (ver && !an) { an = document.createElement("p"); an.id = "anuncio"; an.className = "oferta anuncio"; $(".portada-texto").insertBefore(an, $(".portada-texto .antetitulo")); }
+  if (an) { an.hidden = !ver; if (ver) an.innerHTML = `<span class="anuncio-punto" aria-hidden="true"></span> ${esc(c.anuncio.texto)}`; }
+}
+function portadaContenido() {
+  const c = CMB.contenido || {};
+  if (c.rotan && c.rotan.length) PALABRAS = c.rotan.slice(0, 6);
+  const h1 = $(".portada h1");
+  if (h1 && (c.linea1 || c.linea2 || c.linea3)) {
+    const l3 = String(c.linea3 || "").trim().split(/\s+/).filter(Boolean);
+    const ult = l3.pop() || "";
+    h1.innerHTML = `<span class="linea"><span>${esc(c.linea1 || "")}</span></span><span class="linea"><span>${esc(c.linea2 || "")}</span></span><span class="linea"><span><em>${l3.length ? esc(l3.join(" ")) + " " : ""}<span class="tu-rot">${ult ? esc(ult) + " " : ""}<span class="rotador"><span class="rot-palabra actual">${esc(PALABRAS[0] || "")}</span></span></span></em></span></span>`;
+  }
+  const fotos = (c.fotos || []).filter(f => f && f.id);
+  const capa = $(".capa-foto");
+  const actuales = $$(".capa-foto img").map(im => (im.dataset.src || im.getAttribute("src") || "").split("?")[0]);
+  const nuevas = fotos.map(f => FOTO_U(f.id));
+  if (capa && fotos.length && nuevas.join() !== actuales.join()) {
+    const set = u => [640, 960, 1400, 2000].map(w => `${u}?auto=format&fit=crop&q=80&w=${w} ${w}w`).join(", ");
+    capa.innerHTML = fotos.map((f, i) => { const u = FOTO_U(f.id); return i === 0 ? `<img class="activa" src="${u}?auto=format&fit=crop&q=80&w=1200" srcset="${set(u)}" sizes="(max-width: 760px) 100vw, 58vw" alt="Foto de la portada" fetchpriority="high" decoding="async" style="object-position:${esc(f.pos || "50% 50%")}">` : `<img alt="" data-src="${u}?auto=format&fit=crop&q=80&w=1200" data-srcset="${set(u)}" sizes="(max-width: 760px) 100vw, 58vw" decoding="async" style="object-position:${esc(f.pos || "50% 50%")}">`; }).join("");
+  } else if (capa && fotos.length) {
+    $$(".capa-foto img").forEach((im, i) => { if (fotos[i] && fotos[i].pos) im.style.objectPosition = fotos[i].pos; });
+  }
+  textosContenido();
+}
 function urlNitida(im, caja) {
   const base = (im.dataset.src || im.getAttribute("src") || "").split("?")[0];
   if (!base) return "";
@@ -2424,7 +2560,8 @@ function profundidad() {
 }
 
 function pintarDestacados() {
-  const top = CMB.productos.filter(p => p.activo && CMB.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
+  const elegidos = ((CMB.contenido || {}).destacados || []).map(id => CMB.producto(id)).filter(p => p && p.activo);
+  const top = elegidos.length ? elegidos.slice(0, 4) : CMB.productos.filter(p => p.activo && CMB.totalDisponible(p)).sort((a, b) => (b.vendidos || 0) - (a.vendidos || 0)).slice(0, 3);
   $("#destacados").innerHTML = top.map(p => `<button type="button" class="destacado" data-dest="${p.id}"><img alt="" src="${imagenDe(p, null, 160)}" loading="lazy" decoding="async"><span><b>${esc(p.nombre)}</b><i>${Q(p.precio)}</i></span></button>`).join("");
 }
 $("#destacados").addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (b) abrirFicha(b.dataset.dest, $("img", b)); });
@@ -2542,6 +2679,7 @@ function contarNumeros() {
 async function entrada() {
   history.scrollRestoration = "manual";
   scrollTo(0, 0);
+  portadaContenido();
   await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 500))]);
   letrasTitulo();
   const activar = () => { $("#portada").classList.add("entro"); document.body.classList.add("listo"); };
